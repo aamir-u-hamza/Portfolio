@@ -1,0 +1,393 @@
+{
+  "name": "WF4 — Period Close Pack",
+  "description": "Month-end close pack: pulls the period's purchases, builds a CSV pack, emails it and posts a Telegram summary.",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "REPLACE_WITH_RANDOM_PATH",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "wh",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Period defaults to LAST CALENDAR MONTH. Override with ?start=YYYY-MM-DD&end=YYYY-MM-DD\nconst q = $json.query || {};\nlet start = q.start, end = q.end;\nif (!start || !end) {\n  const now = new Date();\n  const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);\n  const last  = new Date(now.getFullYear(), now.getMonth(), 0);\n  const fmt = d => d.toISOString().split('T')[0];\n  start = fmt(first); end = fmt(last);\n}\nconst label = start + ' to ' + end;\nreturn [{ json: { start, end, label } }];"
+      },
+      "id": "dt",
+      "name": "Code: Period Range",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        180,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT * FROM Purchase STARTPOSITION 1 MAXRESULTS 1000\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "pg1",
+      "name": "QBO: Purchases p1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        0
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT * FROM Purchase STARTPOSITION 1001 MAXRESULTS 1000\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "pg2",
+      "name": "QBO: Purchases p2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        0
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT * FROM Purchase STARTPOSITION 2001 MAXRESULTS 1000\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "pg3",
+      "name": "QBO: Purchases p3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        0
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT * FROM Purchase STARTPOSITION 3001 MAXRESULTS 1000\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "pg4",
+      "name": "QBO: Purchases p4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        0
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
+    },
+    {
+      "parameters": {
+        "jsCode": "const { start, end, label } = $('Code: Period Range').first().json;\nconst all = [];\nfor (const nm of ['QBO: Purchases p1','QBO: Purchases p2','QBO: Purchases p3','QBO: Purchases p4'])\n  all.push(...($(nm).first().json.QueryResponse?.Purchase || []));\n\nconst inPeriod = all.filter(p => p.TxnDate >= start && p.TxnDate <= end);\nconst money = n => Math.round((n || 0) * 100) / 100;\nconst acctOf = p => p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.name || '(none)';\nconst nameOf = p => p.EntityRef?.name || p.PrivateNote || 'Unknown';\n\n// Entity comes from the memo stamp — QBO itself cannot report on this.\nfunction entityOf(p) {\n  const m = p.PrivateNote || '';\n  if (/\\[Personal\\]/i.test(m))        return 'Personal (Owner Draw)';\n  if (/\\[Split HW:/i.test(m))          return 'Split HW/CompanyB';\n  if (/\\[CompanyA\\]/i.test(m))       return 'CompanyA';\n  if (/\\[CompanyB\\]/i.test(m))             return 'Company B LLC';\n  return 'UNCLASSIFIED';\n}\n\nconst byEntity = {}, byEntityAcct = {}, exceptions = [], contractors = {};\nlet total = 0;\nfor (const p of inPeriod) {\n  const e = entityOf(p), a = acctOf(p), amt = p.TotalAmt || 0;\n  total += amt;\n  byEntity[e] = byEntity[e] || { n: 0, amt: 0 };\n  byEntity[e].n++; byEntity[e].amt += amt;\n  const k = e + '||' + a;\n  byEntityAcct[k] = byEntityAcct[k] || { n: 0, amt: 0 };\n  byEntityAcct[k].n++; byEntityAcct[k].amt += amt;\n\n  const memo = p.PrivateNote || '';\n  const tags = memo.match(/\\[(CompanyA|CompanyB|Personal|Split HW:[^\\]]*)\\]/gi) || [];\n  if (e === 'UNCLASSIFIED') exceptions.push({ why: 'no entity tag', id: p.Id, date: p.TxnDate, amt: money(amt), vendor: nameOf(p), acct: a });\n  else if (tags.length > 1) exceptions.push({ why: 'conflicting tags', id: p.Id, date: p.TxnDate, amt: money(amt), vendor: nameOf(p), acct: a });\n  if (/uncategor/i.test(a)) exceptions.push({ why: 'uncategorized account', id: p.Id, date: p.TxnDate, amt: money(amt), vendor: nameOf(p), acct: a });\n\n  if (/contract labor|outside services|professional/i.test(a)) {\n    const v = nameOf(p).slice(0, 40);\n    contractors[v] = contractors[v] || { n: 0, amt: 0 };\n    contractors[v].n++; contractors[v].amt += amt;\n  }\n}\n\nconst hvh = inPeriod.filter(p => entityOf(p) === 'Company B LLC');\nconst hvhTotal = money(hvh.reduce((s, p) => s + (p.TotalAmt || 0), 0));\nconst personal = byEntity['Personal (Owner Draw)'] || { n: 0, amt: 0 };\nconst unclass  = byEntity['UNCLASSIFIED'] || { n: 0, amt: 0 };\n\nconst rows = Object.entries(byEntityAcct)\n  .map(([k, v]) => { const [e, a] = k.split('||'); return { e, a, n: v.n, amt: money(v.amt) }; })\n  .sort((x, y) => x.e.localeCompare(y.e) || y.amt - x.amt);\n\nconst esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\nconst th = 'style=\"text-align:left;padding:6px 10px;border-bottom:2px solid #ccc\"';\nconst td = 'style=\"padding:5px 10px;border-bottom:1px solid #eee\"';\nconst tdr = 'style=\"padding:5px 10px;border-bottom:1px solid #eee;text-align:right\"';\n\nlet html = '<div style=\"font-family:system-ui,Arial,sans-serif;font-size:14px;color:#222\">';\nhtml += '<h2>Period Close Pack — ' + esc(label) + '</h2>';\nhtml += '<p>' + inPeriod.length + ' purchase transactions, $' + money(total).toLocaleString() + ' total.</p>';\n\nhtml += '<h3>1. Split by entity</h3><table style=\"border-collapse:collapse;width:100%\">';\nhtml += '<tr><th ' + th + '>Entity</th><th ' + th + '>Txns</th><th ' + th + '>Amount</th></tr>';\nfor (const [e, v] of Object.entries(byEntity).sort((a,b) => b[1].amt - a[1].amt))\n  html += '<tr><td ' + td + '>' + esc(e) + '</td><td ' + tdr + '>' + v.n + '</td><td ' + tdr + '>$' + money(v.amt).toLocaleString() + '</td></tr>';\nhtml += '</table><p style=\"color:#666\">QBO cannot produce this — the entity lives in the memo field because Class Tracking needs the Plus plan.</p>';\n\nhtml += '<h3>2. By entity and account</h3><table style=\"border-collapse:collapse;width:100%\">';\nhtml += '<tr><th ' + th + '>Entity</th><th ' + th + '>Account</th><th ' + th + '>Txns</th><th ' + th + '>Amount</th></tr>';\nfor (const r of rows)\n  html += '<tr><td ' + td + '>' + esc(r.e) + '</td><td ' + td + '>' + esc(r.a) + '</td><td ' + tdr + '>' + r.n + '</td><td ' + tdr + '>$' + r.amt.toLocaleString() + '</td></tr>';\nhtml += '</table>';\n\nhtml += '<h3>3. Owner draw</h3><p>' + personal.n + ' transactions, <b>$' + money(personal.amt).toLocaleString() + '</b> treated as personal and posted to Shareholders\\' equity:Distributions.</p>';\n\nhtml += '<h3>4. Company B LLC only</h3><p>' + hvh.length + ' transactions, <b>$' + hvhTotal.toLocaleString() + '</b>. Use for Hawaii GET / TAT if applicable.</p>';\n\nhtml += '<h3>5. Contractor payments (1099 prep)</h3><table style=\"border-collapse:collapse;width:100%\">';\nhtml += '<tr><th ' + th + '>Vendor</th><th ' + th + '>Payments</th><th ' + th + '>Amount</th></tr>';\nfor (const [v, d] of Object.entries(contractors).sort((a,b) => b[1].amt - a[1].amt).slice(0, 20))\n  html += '<tr><td ' + td + '>' + esc(v) + '</td><td ' + tdr + '>' + d.n + '</td><td ' + tdr + '>$' + money(d.amt).toLocaleString() + '</td></tr>';\nhtml += '</table>';\n\nhtml += '<h3>6. Exceptions — need attention</h3>';\nif (!exceptions.length) html += '<p>None. Everything in this period is classified.</p>';\nelse {\n  html += '<table style=\"border-collapse:collapse;width:100%\"><tr><th ' + th + '>Issue</th><th ' + th + '>Date</th><th ' + th + '>Vendor</th><th ' + th + '>Account</th><th ' + th + '>Amount</th></tr>';\n  for (const x of exceptions.slice(0, 60))\n    html += '<tr><td ' + td + '>' + esc(x.why) + '</td><td ' + td + '>' + x.date + '</td><td ' + td + '>' + esc(x.vendor).slice(0,40) + '</td><td ' + td + '>' + esc(x.acct) + '</td><td ' + tdr + '>$' + x.amt.toLocaleString() + '</td></tr>';\n  html += '</table>';\n  if (exceptions.length > 60) html += '<p>...and ' + (exceptions.length - 60) + ' more (see CSV).</p>';\n}\nhtml += '<p style=\"color:#888;font-size:12px\">Generated by WF4 — Period Close Pack. Figures are from QBO Purchase records only; they are not a substitute for the accountant\\'s books.</p></div>';\n\nconst csv = ['id,date,vendor,amount,account,entity,memo'].concat(\n  inPeriod.map(p => [p.Id, p.TxnDate, '\"' + String(nameOf(p)).replace(/\"/g,\"'\") + '\"', p.TotalAmt,\n    '\"' + acctOf(p) + '\"', '\"' + entityOf(p) + '\"', '\"' + String(p.PrivateNote || '').replace(/\"/g,\"'\") + '\"'].join(','))\n).join('\\n');\n\nconst tg = '\\ud83d\\udcd8 Period Close — ' + label +\n  '\\n\\n' + inPeriod.length + ' transactions, $' + money(total).toLocaleString() +\n  '\\nCompanyA: $' + money((byEntity['CompanyA']||{amt:0}).amt).toLocaleString() +\n  '\\nHawaii VH: $' + hvhTotal.toLocaleString() +\n  '\\nOwner draw: $' + money(personal.amt).toLocaleString() +\n  '\\nUnclassified: ' + unclass.n + ' (' + '$' + money(unclass.amt).toLocaleString() + ')' +\n  '\\nExceptions: ' + exceptions.length +\n  '\\n\\nFull pack emailed.';\n\nreturn [{ json: { html, csv, tg, label, count: inPeriod.length, exceptions: exceptions.length,\n                  filename: 'period-close-' + start + '_' + end + '.csv' } }];"
+      },
+      "id": "bd",
+      "name": "Code: Build Pack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "csv",
+        "options": {
+          "fileName": "={{ $json.filename }}",
+          "mimeType": "text/csv"
+        }
+      },
+      "id": "b64",
+      "name": "Convert CSV to File",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1380,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "={{ 'Period Close Pack — ' + $('Code: Build Pack').first().json.label }}",
+        "message": "={{ $('Code: Build Pack').first().json.html }}",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "data"
+              }
+            ]
+          }
+        }
+      },
+      "id": "gm",
+      "name": "Gmail: Send Pack",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1560,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "gmailOAuth2"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+          "text": "={{ $('Code: Build Pack').first().json.tg }}"
+        },
+        "options": {}
+      },
+      "id": "tg",
+      "name": "Telegram: Close Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1740,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 3 * *"
+            }
+          ]
+        }
+      },
+      "id": "sched-wf4",
+      "name": "Schedule: 3rd of Month 8AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -200
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code: Period Range",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Period Range": {
+      "main": [
+        [
+          {
+            "node": "QBO: Purchases p1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Purchases p1": {
+      "main": [
+        [
+          {
+            "node": "QBO: Purchases p2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Purchases p2": {
+      "main": [
+        [
+          {
+            "node": "QBO: Purchases p3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Purchases p3": {
+      "main": [
+        [
+          {
+            "node": "QBO: Purchases p4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Purchases p4": {
+      "main": [
+        [
+          {
+            "node": "Code: Build Pack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Build Pack": {
+      "main": [
+        [
+          {
+            "node": "Convert CSV to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert CSV to File": {
+      "main": [
+        [
+          {
+            "node": "Gmail: Send Pack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: Send Pack": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Close Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule: 3rd of Month 8AM": {
+      "main": [
+        [
+          {
+            "node": "Code: Period Range",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

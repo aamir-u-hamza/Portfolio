@@ -1,0 +1,30 @@
+const {JSDOM}=require(process.argv[2]+"/node_modules/jsdom");const fs=require("fs");const S=process.argv[3];
+let html=fs.readFileSync(S+"/site/atlas.html","utf8").replace(/<script src=[^>]+><\/script>/,"");
+html=html.replace("<script>\nconst TYPES","<script>window.__DATA__="+fs.readFileSync(S+"/site/data.json","utf8")+";window.__PLACES__=[];</script>\n<script>\nconst TYPES");
+const errs=[];const dom=new JSDOM("<!doctype html><body>"+html+"</body>",{url:"https://x.test/",runScripts:"dangerously",pretendToBeVisual:true,beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){}});w.structuredClone=x=>JSON.parse(JSON.stringify(x));w.onerror=m=>errs.push(m);w.HTMLElement.prototype.scrollIntoView=function(){};w.CSS={escape:s=>s}}});
+const w=dom.window,$=id=>w.document.getElementById(id),q=s=>w.document.querySelector(s),tx=el=>el.textContent.replace(/\s+/g," ").trim();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{await sleep(1500);try{
+ w.eval(`window.STORE={};CRMSTATE="ready";CANW=true;ADMIN=true;ME="u_me";
+  DB={collection:(c)=>({doc:(id)=>({set:async(b)=>{STORE[c+"/"+id]=b;if(c==="tickets"){TICKETS=(b.items||[]).map(t=>({...t,uid:id}));renderHelp()}if(c==="ticketStatus"){TSTATUS={...TSTATUS,[id]:b};renderHelp()}if(c==="imports"){IMP.imports={...IMP.imports,[id]:b};renderImport()}}})}),doc:()=>({set:async()=>{}})};
+  window.A=ALL.find(x=>x.inc>1e6);window.B=ALL.find(x=>x.ch&&x.inc>5e5&&x!==A);CRM[A.id]={gifts:[{id:"g0",date:"2026-10-01",amt:100,ref:"GB-1",status:"Received"}]};`);
+ w.location.hash="help";await sleep(60);
+ console.log("help shown:",!$("viewHelp").hidden,"qa count:",w.document.querySelectorAll("details.qa").length);
+ $("qaSearch").value="forecast";$("qaSearch").dispatchEvent(new w.Event("input"));console.log("qa search:",w.document.querySelectorAll("details.qa").length);
+ q('[data-h="desk"]').click();$("tkTitle").value="Map broken";$("tkDesc").value="It doesn't load";$("tkNim").value="nim10117";$("tkSubmit").click();await sleep(50);
+ console.log("ticket msg:",$("tkMsg").textContent);console.log("ticket list:",tx($("tkList")).slice(0,160));
+ const id=w.eval("TICKETS[0].id");w.document.querySelector(`[data-tk-st="${id}"]`).value="Investigating";w.document.querySelector(`[data-tk-resp="${id}"]`).value="Looking into it";w.document.querySelector(`[data-tk-save="${id}"]`).click();await sleep(50);
+ console.log("after admin:",tx($("tkList")).slice(0,260));
+ // import
+ w.location.hash="fundraising";await sleep(60);
+ console.log("imp panel shown:",!$("impPanel").hidden,"box:",!$("impBox").hidden);
+ const csv=`Donor,Amount,Date,Transaction ID,NIM ID\n"${w.eval("A.n")}","£1,250.00",01/12/2026,GB-2,${w.eval("A.id")}\nX,50,2026-12-02,GB-1,${w.eval("A.id")}\n"Unknown Org",20,03/12/2026,GB-3,\n"${w.eval("B.n")}",abc,03/12/2026,GB-4,\n"${w.eval("B.n")}",75,04/12/2026,GB-5,\n`;
+ const file=new w.File([csv],"givebrite.csv",{type:"text/csv"});file.text=async()=>csv;Object.defineProperty($("impFile"),"files",{value:[file]});$("impFile").dispatchEvent(new w.Event("change"));await sleep(100);
+ console.log("imp msg:",$("impMsg").textContent);console.log("map:",[...w.document.querySelectorAll("[data-map]")].filter(s=>s.value!=="").map(s=>s.dataset.map+"="+s.value).join(","));
+ console.log("summary:",tx($("impSummary")));
+ $("impGo").click();await sleep(300);console.log("after import:",$("impMsg").textContent);
+ console.log("A gifts:",w.eval("CRM[A.id].gifts.length"),"B gifts:",w.eval("(CRM[B.id]?.gifts||[]).length"));
+ console.log("history:",tx($("impHistory")).slice(0,160));
+ const u=q("[data-undo]");u.click();u.click();await sleep(300);console.log("undo:",$("impMsg").textContent,"A gifts:",w.eval("CRM[A.id].gifts.length"));
+ w.eval(`openDrawer(A,"profile")`);q("[data-report]").click();await sleep(120);console.log("report prefill:",$("tkNim").value,$("tkCat").value,location=w.location.hash);
+}catch(e){console.log("THROW",e.stack)}console.log("errors:",errs)})();

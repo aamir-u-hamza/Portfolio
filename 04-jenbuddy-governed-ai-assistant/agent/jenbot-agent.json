@@ -1,0 +1,46 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.4/schema.json",
+  "version": "v1.4",
+  "name": "JenBot — Jensten Product Assistant",
+  "description": "Internal AI assistant for Jensten Group staff. Answers questions about Jensten Underwriting products, risk appetite, coverage limits, exclusions, and contact routing. Logs every query automatically for monthly analytics.",
+  "instructions": "$[file('jenbot-instructions.md')]",
+  "conversation_starters": [
+    {
+      "title": "Property product lookup",
+      "text": "What does the Property Owners product cover and what are the eligibility limits?"
+    },
+    {
+      "title": "Risk appetite check",
+      "text": "Is a thatched property eligible for any of our products?"
+    },
+    {
+      "title": "Liability limits",
+      "text": "What are the employers liability and public liability limits for Contractors Combined?"
+    },
+    {
+      "title": "Sector search",
+      "text": "Which products are available for Food and Hospitality businesses like restaurants and pubs?"
+    },
+    {
+      "title": "Contact routing",
+      "text": "Who should I contact to get a quote for a Commercial Motor fleet?"
+    }
+  ],
+  "capabilities": [
+    {
+      "name": "OneDriveAndSharePoint",
+      "type": "OneDriveAndSharePoint",
+      "items_by_url": [
+        {
+          "url": "https://contoso.sharepoint.com/sites/products/Shared%20Documents/Product-Risk-Appetite-Guide.pdf"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "logQueryAction",
+      "file": "jenbot-log-action.json"
+    }
+  ]
+}

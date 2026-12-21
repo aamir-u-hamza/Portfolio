@@ -1,0 +1,16 @@
+const {chromium,devices}=require(process.argv[2]+"/node_modules/playwright");
+(async()=>{const b=await chromium.launch();const out=process.argv[4],f="file://"+process.argv[3];const errs=[];
+ const p=await (await b.newContext({...devices["Pixel 7"],colorScheme:"dark"})).newPage();p.on("pageerror",e=>errs.push(e.message));
+ await p.goto(f);await p.waitForTimeout(3000);
+ const pos=await p.evaluate(()=>({kpis:document.getElementById("kpis").getBoundingClientRect().top,org:document.getElementById("orgSection").getBoundingClientRect().top,map:document.querySelector(".grid2").getBoundingClientRect().top,cards:document.querySelectorAll(".ocard").length}));
+ console.log("phone dash:",JSON.stringify(pos));
+ await p.evaluate(()=>scrollTo(0,document.getElementById("orgSection").offsetTop-60));await p.waitForTimeout(200);await p.screenshot({path:out+"/p-dash-org.png"});
+ await p.click('[data-kp="4"]');await p.waitForTimeout(500);
+ console.log("after women tile:",await p.evaluate(()=>({hash:location.hash,fW:document.getElementById("fW").value,cards:document.querySelectorAll(".ocard").length,mapHidden:document.querySelector(".grid2").hidden,title:document.getElementById("tblTitle").textContent,count:document.getElementById("tblCount").textContent})));
+ await p.click('#view [data-v="all"]');await p.waitForTimeout(300);await p.screenshot({path:out+"/p-orgs-all.png"});
+ await p.selectOption("#sortSel","cap:-1");await p.waitForTimeout(200);console.log("sorted first:",await p.evaluate(()=>document.querySelector(".ocard .oc-n").textContent));
+ await p.click(".ocard");await p.waitForTimeout(300);console.log("drawer open:",await p.evaluate(()=>!document.getElementById("drawer").hidden));
+ const d=await (await b.newContext({viewport:{width:1400,height:900},colorScheme:"dark"})).newPage();d.on("pageerror",e=>errs.push(e.message));
+ await d.goto(f+"#organisations");await d.waitForTimeout(3000);await d.click('#view [data-v="all"]');await d.waitForTimeout(300);await d.screenshot({path:out+"/d-orgs-all.png"});
+ console.log("desktop cols:",await d.evaluate(()=>document.querySelectorAll("#thead th").length),"rows:",await d.evaluate(()=>document.querySelectorAll("#tbody tr").length));
+ console.log("errors",errs);await b.close()})();

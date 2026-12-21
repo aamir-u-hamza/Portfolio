@@ -1,0 +1,2101 @@
+{
+  "name": "WF3 v2 STAGING — CC Reconciliation (vendor memory + telegram fix)",
+  "description": "Monthly credit-card reconciliation: rules + vendor memory first, Claude for the rest, Telegram human review.",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "9ad0c9ee-539e-4d10-94e4-a15c1a40e6f7",
+      "name": "Telegram: Classification Webhook",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1280,
+        -1200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "telegramApi"
+        }
+      },
+      "notes": "Same bot as WF2. Telegram routes all callback_query events here AND to WF2. The filter node below distinguishes WF3b callbacks (HW::, CompanyB::, SP50::, SKIP::) from WF2 callbacks (APPROVE::, REJECT::)."
+    },
+    {
+      "parameters": {
+        "jsCode": "// FIX: Updated to handle compact callback_data format from WF3.\n// Old format (exceeded Telegram 64-byte limit): CLASSIFY::entity::txId::syncToken::amount::lineId::accountId::vendor\n// New format: HW::TXID, CompanyB::TXID, SP50::TXID, SKIP::TXID\n\nconst item = $input.first().json;\nconst callbackQuery = item.callback_query;\n\nif (!callbackQuery) return [{ json: { skip: true } }];\n\nconst data = callbackQuery.data || '';\n\n// Accept new compact prefixes from WF3\nconst validPrefixes = ['HW::', 'CompanyB::', 'SP50::', 'SKIP::', 'PERS::', 'GHW::', 'GHVH::', 'GSP50::', 'GSKIP::', 'GPERS::', 'GIND::', 'INFO::', 'GINFO::'];\nif (!validPrefixes.some(p => data.startsWith(p))) {\n  // Not a WF3b callback (probably a WF2 APPROVE/REJECT) — ignore\n  return [{ json: { skip: true } }];\n}\n\nconst parts = data.split('::');\nconst prefix = parts[0];  // HW, CompanyB, SP50, or SKIP\nconst txId = parts[1];\n\n// Map prefix to entity name used downstream\nconst entityMap = {\n  'HW': 'CompanyA', 'CompanyB': 'HawaiiVH', 'SP50': 'Split5050', 'SKIP': 'Skip', 'PERS': 'Personal',\n  'GHW': 'CompanyA', 'GHVH': 'HawaiiVH', 'GSP50': 'Split5050', 'GSKIP': 'Skip', 'GPERS': 'Personal', 'GIND': 'Individual', 'INFO': 'Info', 'GINFO': 'Info'\n};\nconst isGroup = prefix.startsWith('G');\nconst entity = entityMap[prefix] || 'Skip';\n\nconst callbackQueryId = callbackQuery.id;\nconst chatId = String(callbackQuery.message?.chat?.id);\nconst classifiedBy = (callbackQuery.from?.first_name + ' ' + (callbackQuery.from?.last_name || '')).trim();\n\nreturn [{\n  json: {\n    entity,\n    isGroup,\n    vendorKey: isGroup ? txId : undefined,\n    txId: isGroup ? undefined : txId,\n    callbackQueryId,\n    chatId,\n    classifiedBy,\n    classifiedAt: new Date().toISOString(),\n    isSkip: entity === 'Skip'\n  }\n}];"
+      },
+      "id": "f9a4da20-bdde-450d-9b9d-e3fc0a7b69ad",
+      "name": "Code: Parse Classification Callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1056,
+        -1200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.skip === true }}"
+            }
+          ]
+        }
+      },
+      "id": "3d5281c9-2269-4a46-ae66-cbce2585c564",
+      "name": "Filter: WF3b Callbacks Only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 1,
+      "position": [
+        -688,
+        -1248
+      ],
+      "notes": "Passes items where skip !== true. Drops WF2 callbacks and any unrecognised events."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/answerCallbackQuery' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "callback_query_id": "={{ $json.callbackQueryId }}",
+          "text": "={{ $json.isSkip ? '⏭️ Skipped' : '✅ Got it — posting to QBO' }}",
+          "show_alert": false
+        },
+        "options": {}
+      },
+      "id": "1ed4c71c-e42b-444e-a03e-5ee521821323",
+      "name": "Telegram: Acknowledge Classification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -480,
+        -1248
+      ],
+      "notes": "ACK fires immediately before any QBO API calls to stay within Telegram's 5-second answerCallbackQuery deadline."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $('Code: Parse Classification Callback').first().json.isSkip !== true }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "699f6e57-e961-442c-adef-33d4fcaf9ec4",
+      "name": "IF: Skip or Classify?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        -1248
+      ],
+      "notes": "TRUE (isSkip=false) → fetch from QBO and post classification. FALSE (isSkip=true) → send skip confirmation to Telegram."
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/purchase/' + $('Code: Parse Classification Callback').first().json.txId + '?minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1e58aaa0-bb26-4ab3-a21c-7dc582c0911b",
+      "name": "QBO: Fetch Transaction by ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -32,
+        -1360
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "notes": "FIX: WF3 now only passes the txId in callback_data (to stay under Telegram's 64-byte limit). Re-fetch the full transaction here to get syncToken, amount, lineId, vendor, and currentAccountId before building the QBO update payload."
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst purchase = response.Purchase;\n\nif (!purchase) {\n  const txId = $('Code: Parse Classification Callback').first().json.txId;\n  throw new Error('QBO transaction not found for ID: ' + txId + '. It may have been deleted or already updated.');\n}\n\n// Extract the fields that WF3 previously packed into callback_data\nconst firstLine = purchase.Line?.[0];\nconst syncToken = purchase.SyncToken;\nconst amount = purchase.TotalAmt;\nconst vendor = purchase.EntityRef?.name || purchase.PrivateNote || 'Unknown Vendor';\nconst lineId = firstLine?.Id || '1';\nconst currentAccountId = firstLine?.AccountBasedExpenseLineDetail?.AccountRef?.value || '';\nconst currentAccountName = firstLine?.AccountBasedExpenseLineDetail?.AccountRef?.name || '';\nconst originalMemo = purchase.PrivateNote || '';\nconst paymentType = purchase.PaymentType || 'CreditCard';\n\n// Merge fetched transaction data with the classification intent from the callback\nconst parseData = $('Code: Parse Classification Callback').first().json;\n\nreturn [{\n  json: {\n    ...parseData,\n    syncToken,\n    amount,\n    vendor,\n    lineId,\n    currentAccountId,\n    currentAccountName,\n    originalMemo,\n    paymentType\n  }\n}];"
+      },
+      "id": "b9715233-9ee2-4302-bfac-237ac28b39dd",
+      "name": "Code: Parse Fetched Transaction",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        -1360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build class map dynamically from QBO Fetch Classes WF3b node\nconst classData = $('QBO: Fetch Classes WF3b').first().json;\nconst classMap = {};\n(classData.QueryResponse?.Class || []).forEach(c => { classMap[c.Name] = c.Id; });\n\n// Transaction data comes from Code: Parse Fetched Transaction (upstream of the classes fetch)\nconst { entity, txId, syncToken, amount, lineId, currentAccountId, vendor, chatId, classifiedBy, classifiedAt, originalMemo, paymentType } = $('Code: Parse Fetched Transaction').first().json;\n\n// Stamp the entity into the memo so the filter treats this transaction as processed\nconst memoLabels = { CompanyA: '[CompanyA]', HawaiiVH: '[CompanyB]', Split5050: '[Split HW:50% / CompanyB:50%]', Personal: '[Personal]' };\nconst memoStamp = memoLabels[entity] || '[CompanyA]';\n// Re-tapping must CORRECT the entity, not append a second contradictory tag.\nconst stripTags = s => (s || '').replace(/\\s*\\[(?:CompanyA|CompanyB|Personal|Split HW:[^\\]]*)\\]/gi, '').trim();\nconst baseMemo = stripTags(originalMemo);\nconst newMemo = baseMemo ? baseMemo + ' ' + memoStamp : memoStamp;\n\nconst accountId = currentAccountId;\n\n// NOTE: no ClassRef anywhere — this QBO plan has no Class Tracking, so sending\n// ClassRef without a valid value is rejected (code 2020). Entity lives in PrivateNote.\n\nlet line = [];\nlet isSplit = false;\n\n// Personal spend is an owner draw, not a business expense: post the full\n// amount to Shareholders' equity:Distributions with no class.\nif (entity === 'Personal') {\n  line = [{\n    Id: lineId || '1',\n    DetailType: 'AccountBasedExpenseLineDetail',\n    Amount: amount,\n    AccountBasedExpenseLineDetail: { AccountRef: { value: '130', name: \"Shareholders' equity:Distributions\" } }\n  }];\n} else if (entity === 'Split5050') {\n  // FIX Bug 3 (same as WF3): build 2-line array so BOTH entities are posted.\n  // Previously only the CompanyA line was sent and the CompanyB portion was lost.\n  isSplit = true;\n  const hwAmount = Math.round(amount * 0.5 * 100) / 100;\n  const hvhAmount = Math.round((amount - hwAmount) * 100) / 100;\n  line = [\n    {\n      Id: '1',\n      DetailType: 'AccountBasedExpenseLineDetail',\n      Amount: hwAmount,\n      AccountBasedExpenseLineDetail: { AccountRef: { value: accountId } }\n    },\n    {\n      Id: '2',\n      DetailType: 'AccountBasedExpenseLineDetail',\n      Amount: hvhAmount,\n      AccountBasedExpenseLineDetail: { AccountRef: { value: accountId } }\n    }\n  ];\n} else {\n  // Single entity\n  const classId = entity === 'HawaiiVH' ? classMap['Company B LLC'] : classMap['CompanyA'];\n  const className = entity === 'HawaiiVH' ? 'Company B LLC' : 'CompanyA';\n  line = [{\n    Id: lineId || '1',\n    DetailType: 'AccountBasedExpenseLineDetail',\n    Amount: amount,\n    AccountBasedExpenseLineDetail: { AccountRef: { value: accountId } }\n  }];\n}\n\nreturn [{\n  json: {\n    entity, txId, syncToken, amount, vendor, chatId, classifiedBy, classifiedAt,\n    isSplit,\n    qboBody: {\n      Id: txId,\n      SyncToken: syncToken,\n      PaymentType: paymentType || 'CreditCard',\n      sparse: true,\n      Line: line,\n      PrivateNote: newMemo\n    }\n  }\n}];"
+      },
+      "id": "547e9e06-a0fe-4fe2-b558-8515294e9c3a",
+      "name": "Code: Build QBO Classification Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        -1360
+      ],
+      "notes": "FIX Bug 3: Now builds a 2-line QBO body for Split5050 so both CompanyA and Company B LLC amounts are posted. Uses pre-fetched QBO data (syncToken, amount, lineId, vendor) from node-parse-fetched-tx."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/purchase?minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.qboBody }}",
+        "options": {
+          "response": {
+            "response": {}
+          }
+        }
+      },
+      "id": "64cbdeb6-4a6b-4328-9352-471676e4a419",
+      "name": "QBO: Post Classification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        -1360
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "notes": "FIX: Uses pre-built qboBody from Code: Build QBO Classification Payload (includes both lines for split transactions). Uses QBO sparse update — only updates Class tag and account, leaves vendor/date/payment account untouched."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "={{ $('Code: Build QBO Classification Payload').first().json.chatId }}",
+          "text": "={{ '✅ Posted to QBO\\n\\n*' + ($('Code: Build QBO Classification Payload').first().json.vendor || '').replace(/[*_`\\[\\]]/g,'') + '* — $' + $('Code: Build QBO Classification Payload').first().json.amount + '\\n→ ' + ($('Code: Build QBO Classification Payload').first().json.entity === 'Personal' ? 'Personal — Owner Draw (Distributions)' : ($('Code: Build QBO Classification Payload').first().json.entity === 'Split5050' ? 'Split 50/50 between CompanyA & Hawaii VH' : ($('Code: Build QBO Classification Payload').first().json.entity === 'HawaiiVH' ? 'Company B LLC' : 'CompanyA'))) + '\\n\\n_By ' + ($('Code: Build QBO Classification Payload').first().json.classifiedBy || '').replace(/[*_`\\[\\]]/g,'') + '_' }}",
+          "parse_mode": "Markdown"
+        },
+        "options": {}
+      },
+      "id": "44e458f1-b818-424e-ab60-6e9af1d86975",
+      "name": "Telegram: Classification Confirmed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        848,
+        -1360
+      ],
+      "notes": "FIX: References Code: Build QBO Classification Payload (which has fetched vendor/amount) instead of Code: Parse Classification Callback (which only has txId after the compact format fix)."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "={{ $('Code: Parse Classification Callback').first().json.chatId }}",
+          "text": "={{ '⏭️ Skipped\\n\\nTransaction ID ' + $('Code: Parse Classification Callback').first().json.txId + ' left as-is in QBO. Review and categorize manually when ready.' }}",
+          "parse_mode": "Markdown"
+        },
+        "options": {}
+      },
+      "id": "2e578a49-26f0-4d03-b143-8911ff7aafc1",
+      "name": "Telegram: Skip Confirmed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -32,
+        -1088
+      ],
+      "notes": "Skip path does not re-fetch from QBO (no API call needed). Message shows txId only — look it up in QBO if you need vendor/amount details."
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 18 1 * *"
+            }
+          ]
+        }
+      },
+      "id": "5b2d00c4-6867-4bdb-938e-55b8f7d3114e",
+      "name": "Schedule: 1st of Month 8AM HST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1136,
+        -416
+      ],
+      "notes": "8 AM HST = 18:00 UTC. Runs on the 1st of every month to process prior month transactions."
+    },
+    {
+      "parameters": {
+        "jsCode": "// BACKLOG RUN: Jan 1 – Jul 25 2026\n// Revert to the dynamic prior-month calculation once the backlog is cleared.\nconst startDate = '2026-01-01';\nconst endDate = '2026-07-25';\nconst monthLabel = 'Jan–Jul 2026 (Backlog Run)';\nreturn [{ json: { startDate, endDate, monthLabel } }];"
+      },
+      "id": "5c84fbdc-0d55-43ce-8b4f-eef949602960",
+      "name": "Code: Set Prior Month Date Range",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -912,
+        -416
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT * FROM Purchase WHERE TxnDate >= '\" + $json.startDate + \"' AND TxnDate <= '\" + $json.endDate + \"' MAXRESULTS 1000\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a3138e63-6e26-4bec-b0c8-ee718a497416",
+      "name": "QBO: Fetch Uncategorized Transactions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -688,
+        -416
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "notes": "Fetches Purchase transactions (credit card expenses) from QBO for the prior month. Update the AccountRef.name values to exactly match your CC account names as they appear in QBO (Settings > Chart of Accounts)."
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst purchases = response.QueryResponse?.Purchase || [];\n\n// Flag if QBO hit the 200-result cap (some transactions may be missing)\nconst truncationWarning = purchases.length >= 1000;  // QBO hard cap — needs pagination beyond this\n\nif (purchases.length === 0) {\n  return [{ json: { noTransactions: true, message: 'No transactions found for the period.' } }];\n}\n\n// WIDENED FILTER (2026-07-13): process anything not yet entity-tagged, not just\n// uncategorized items — bank-feed-categorized transactions were slipping through\n// with no [CompanyA]/[CompanyB]/[Split] stamp and no split applied.\n// A transaction counts as processed once its memo carries an entity tag\n// (main path) or it has a ClassRef (WF3b button path).\nconst TAG_RE = /\\[(CompanyA|CompanyB|Split|Personal)/i;\n\n// Equity, distributions, transfers, owner draws and CC payments are not\n// operating expenses — never route them to entity tagging.\nconst EXCLUDE_ACCOUNT_RE = /equity|distribut|transfer|owner|loan|credit card/i;\n\nconst candidates = purchases.filter(p => {\n  const hasClass = p.Line?.some(l => l.AccountBasedExpenseLineDetail?.ClassRef?.name);\n  const memoTagged = TAG_RE.test(p.PrivateNote || '');\n  const accountName = p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.name || '';\n  if (hasClass || memoTagged) return false;\n  if (EXCLUDE_ACCOUNT_RE.test(accountName)) return false;\n  return true;\n});\n\nif (candidates.length === 0) {\n  return [{ json: { noTransactions: true, message: 'All transactions already entity-tagged or excluded (equity/transfers).' } }];\n}\n\n// Map to clean objects for the routing + Claude steps\nconst cleaned = candidates.map(p => ({\n  id: p.Id,\n  syncToken: p.SyncToken,\n  txnDate: p.TxnDate,\n  amount: p.TotalAmt,\n  vendor: p.EntityRef?.name || p.PrivateNote || 'Unknown Vendor',\n  memo: p.PrivateNote || '',\n  currentAccount: p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.name || 'Uncategorized Expense',\n  currentAccountId: p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.value || '',\n  paidFrom: p.AccountRef?.name || 'Unknown account',\n  lineId: p.Line?.[0]?.Id || '1',\n  _truncationWarning: truncationWarning\n}));\n\nreturn cleaned.map(t => ({ json: t }));"
+      },
+      "id": "e4008583-48d7-4730-bf27-7e09ede021da",
+      "name": "Code: Parse & Filter Transactions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        -416
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.noTransactions === true }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "e391523c-5896-4125-9fe5-fcb488ea0b3a",
+      "name": "IF: Any Transactions?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        -416
+      ],
+      "notes": "FIX Bug 1: value2 was 'false' (inverted). Now TRUE branch (noTransactions=true) → Telegram nothing to process. FALSE branch (real transactions) → proceed to Claude."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+          "text": "ℹ️ *Monthly Reconciliation*\n\nNo uncategorized CC transactions found for prior month. QBO bank feeds may already be categorized, or no transactions were posted.",
+          "parse_mode": "Markdown"
+        },
+        "options": {}
+      },
+      "id": "67f2b7e8-b5eb-4dfc-a90d-e50c94a92e12",
+      "name": "Telegram: Nothing to Process",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -32,
+        -560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Transactions already filtered by rules & vendor memory — only unmatched go to Claude.\n// Cap at 50 per run: beyond that Claude's JSON reply is truncated by max_tokens.\n// Re-running picks up the next 50 (entity-tagged ones are filtered out upstream).\nconst { transactions, truncationWarning } = $json;\nconst all = transactions.map(({ _truncationWarning, source, ...tx }) => tx);\n\nconst MAX_BATCH = 50;\nconst cleaned = all.slice(0, MAX_BATCH);\nconst skippedCount = all.length - cleaned.length;\n\nreturn [{ json: { transactions: cleaned, count: cleaned.length, skippedCount, truncationWarning } }];"
+      },
+      "id": "1aa12f7c-8ae9-4482-a1be-b7d8e230aec8",
+      "name": "Code: Batch Transactions for Claude",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -32,
+        -336
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.ANTHROPIC_API_KEY }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "model": "claude-sonnet-4-6",
+          "max_tokens": 24000,
+          "system": "You are a bookkeeper for two businesses: Company A LLC (a staffing/recruiting agency) and Company B LLC (a residential rental property). You categorize credit card transactions into QuickBooks Online expense accounts and assign each to the correct business entity.\n\nYou will be given the EXACT list of valid QBO account names in the user message.\nThe 'qbo_account' you return MUST be copied verbatim from that list — do not invent,\nabbreviate or reformat names. If nothing in the list fits, return 'Uncategorized Expense'.\n\nBUSINESS CLASSIFICATION RULES:\n- CompanyA: recruiting software, LinkedIn, Apollo, job boards, staffing tools, office supplies, professional services for the agency, business travel for recruiting\n- Company B LLC: Home Depot, Lowes, hardware stores, cleaning services, pest control, landscaping, property maintenance vendors, HOA\n- SPLIT transactions (electricity, internet, phone): split between both entities\n- Ambiguous (restaurants, Amazon, gas, Costco, general retail): flag as NEEDS_REVIEW\n\nKNOWN SPLIT RATIOS (apply automatically, do not flag for review):\n- Electricity / HECO: 50% CompanyA / 50% Company B LLC\n- Internet / Spectrum / cable: 60% CompanyA / 40% Company B LLC\n- Phone / cell bill: 70% CompanyA / 30% Company B LLC\n\nRespond ONLY with a valid JSON array. No markdown, no backticks, no explanation. Each object must have:\n- id (string, the transaction id passed in)\n- qbo_account (string, from the chart of accounts above)\n- entity (string: 'CompanyA' or 'Company B LLC' or 'SPLIT' or 'NEEDS_REVIEW')\n- split_hw_pct (number 0-100, only if entity is SPLIT, otherwise null)\n- split_hvh_pct (number 0-100, only if entity is SPLIT, otherwise null)\n- confidence (string: 'high', 'medium', 'low')\n- reason (string, one short sentence explaining the classification)\n\nRESPECT EXISTING CATEGORIES: each transaction includes currentAccount — the category QuickBooks or a human already assigned. If currentAccount is a real expense category (NOT 'Uncategorized Expense', 'Ask My Accountant', or 'General business expenses'), KEEP it: return it unchanged as qbo_account and focus only on assigning the correct entity. Only change the category when it is clearly wrong.\n\nACCOUNT CONSOLIDATION RULE:\nFor any meal, restaurant, coffee or food purchase use exactly 'Meals & Entertainment'.\nNever use 'Meals', 'Meals & Entertainment:Meals & Entertainment' or 'Meals & Entertainment:100%' — those are duplicate/legacy accounts being retired.",
+          "messages": [
+            {
+              "role": "user",
+              "content": "={{ 'VALID QBO ACCOUNT NAMES (copy one verbatim):\\n' + ($('QBO: Fetch Expense Accounts').first().json.QueryResponse.Account || []).map(a => '- ' + (a.FullyQualifiedName || a.Name)).join('\\n') + '\\n\\nCategorize these ' + $json.count + ' transactions:\\n\\n' + JSON.stringify($json.transactions, null, 2) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3ec679e9-6f2f-4a81-b9de-270d17f8f2d6",
+      "name": "Claude: Categorize & Classify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        192,
+        -336
+      ],
+      "notes": "FIX Issue 5: Model updated to claude-sonnet-4-6. IMPORTANT: Update the KNOWN SPLIT RATIOS in the system prompt to match what your prior bookkeeper actually used. Pull 2-3 months of QBO history to verify the ratios before activating."
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst text = response.content?.[0]?.text || '';\n\nlet categories;\ntry {\n  const clean = text.replace(/```json|```/g, '').trim();\n  categories = JSON.parse(clean);\n} catch(e) {\n  throw new Error('Claude returned unparseable response: ' + text.substring(0, 200));\n}\n\n// Merge categories back with original transaction data\nconst batchNode = $('Code: Batch Transactions for Claude').first().json;\nconst transactions = batchNode.transactions;\nconst truncationWarning = batchNode.truncationWarning;\n\nconst merged = transactions.map(tx => {\n  const cat = categories.find(c => c.id === tx.id);\n  if (!cat) return { ...tx, categorization_error: true };\n  return { ...tx, ...cat };\n});\n\n// Split into auto-post vs needs-review\nconst autoPost = merged.filter(t =>\n  t.entity !== 'NEEDS_REVIEW' &&\n  t.entity !== 'SPLIT' &&\n  !t.categorization_error &&\n  t.confidence !== 'low'\n);\n\nconst splitTx = merged.filter(t => t.entity === 'SPLIT' && !t.categorization_error);\n\nconst needsReview = merged.filter(t =>\n  t.entity === 'NEEDS_REVIEW' ||\n  t.confidence === 'low' ||\n  t.categorization_error\n);\n\n\n// Fold in rule/memory matches decided before Claude\nlet preMatched = [];\ntry { preMatched = $('Code: Rules & Vendor Memory Routing').first().json.matched || []; } catch (e) {}\nautoPost.push(...preMatched.filter(m => m.entity !== 'SPLIT'));\nsplitTx.push(...preMatched.filter(m => m.entity === 'SPLIT'));\n\nreturn [{\n  json: {\n    autoPost,\n    splitTx,\n    needsReview,\n    autoPostCount: autoPost.length,\n    splitCount: splitTx.length,\n    reviewCount: needsReview.length,\n    totalCount: merged.length + preMatched.length,\n    truncationWarning\n  }\n}];"
+      },
+      "id": "a4c3b9aa-acd6-404f-b1e8-d4d6c89cea86",
+      "name": "Code: Parse Claude Categories",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        -336
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { accountMap } = $('Code: Build Lookup Maps').first().json;\n\nconst autoPost = $json.autoPost;\nconst splitTx = $json.splitTx;\n\nconst updates = autoPost.map(tx => ({\n  txId: tx.id,\n  syncToken: tx.syncToken,\n  vendor: tx.vendor,\n  txnDate: tx.txnDate,\n  amount: tx.amount,\n  lineId: tx.lineId,\n  memo: tx.memo || '',\n  currentAccountId: tx.currentAccountId,\n  newAccountId: tx.entity === 'Personal' ? '130' : (accountMap[tx.qbo_account] || tx.currentAccountId),\n  newAccountName: tx.entity === 'Personal' ? \"Shareholders' equity:Distributions\" : (accountMap[tx.qbo_account] ? tx.qbo_account : tx.currentAccount),\n  accountUnresolved: !accountMap[tx.qbo_account],\n  className: tx.entity,\n  reason: tx.reason,\n  paymentType: tx.paymentType || 'CreditCard'\n}));\n\nconst splitUpdates = [];\nsplitTx.forEach(tx => {\n  const hwAmount = Math.round(tx.amount * (tx.split_hw_pct / 100) * 100) / 100;\n  const hvhAmount = Math.round(tx.amount * (tx.split_hvh_pct / 100) * 100) / 100;\n  splitUpdates.push({\n    txId: tx.id,\n    syncToken: tx.syncToken,\n    vendor: tx.vendor,\n    txnDate: tx.txnDate,\n    totalAmount: tx.amount,\n    hwAmount,\n    hvhAmount,\n    hwPct: tx.split_hw_pct,\n    hvhPct: tx.split_hvh_pct,\n    newAccountId: accountMap[tx.qbo_account] || tx.currentAccountId,\n    newAccountName: accountMap[tx.qbo_account] ? tx.qbo_account : tx.currentAccount,\n    accountUnresolved: !accountMap[tx.qbo_account],\n    memo: tx.memo || '',\n    reason: tx.reason,\n    isSplit: true,\n    paymentType: tx.paymentType || 'CreditCard'\n  });\n});\n\nreturn [{\n  json: {\n    updates,\n    splitUpdates,\n    needsReview: $json.needsReview,\n    reviewCount: $json.reviewCount,\n    autoPostCount: $json.autoPostCount,\n    splitCount: $json.splitCount,\n    totalCount: $json.totalCount,\n    truncationWarning: $json.truncationWarning\n  }\n}];"
+      },
+      "id": "d018c126-d98f-4677-b82f-50edecb12645",
+      "name": "Code: Build QBO Update Payloads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        -464
+      ],
+      "notes": "Fill in the accountIds and classIds maps with your actual QBO IDs before activating. These are stable IDs that don't change."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Emit one item per transaction update for the QBO HTTP Request node to process\nconst { updates, splitUpdates, needsReview, reviewCount, autoPostCount, splitCount, totalCount, truncationWarning } = $json;\n\n// Tag each with metadata for downstream nodes\nconst allUpdates = [\n  ...updates.map(u => ({ ...u, updateType: 'single' })),\n  ...splitUpdates.map(u => ({ ...u, updateType: 'split' }))\n];\n\nif (allUpdates.length === 0) {\n  // Nothing to post — all transactions need manual review\n  // FIX Bug 4: pass metadata to the guard IF node instead of the QBO update node\n  return [{ json: { noUpdates: true, needsReview, reviewCount, autoPostCount, splitCount, totalCount, truncationWarning } }];\n}\n\nreturn allUpdates.map(u => ({ json: u }));"
+      },
+      "id": "f974f337-e2dd-472a-ac7c-606cfda2c969",
+      "name": "Code: Split Into Individual Updates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        -464
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.noUpdates === true }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "460987bf-cda4-4efe-95dc-780a6c89d44a",
+      "name": "IF: Has Updates to Post?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        -464
+      ],
+      "notes": "FIX Bug 4: Guards against sending a malformed empty POST to QBO when all transactions are NEEDS_REVIEW. TRUE (noUpdates) → zero-results → Telegram. FALSE (has updates) → build QBO body → QBO update."
+    },
+    {
+      "parameters": {
+        "jsCode": "// All transactions were NEEDS_REVIEW — nothing was auto-posted\n// Format the summary data in the same shape Telegram Summary expects\nconst item = $input.first().json;\n\nreturn [{\n  json: {\n    successCount: 0,\n    errorCount: 0,\n    errors: [],\n    needsReview: item.needsReview || [],\n    reviewCount: item.reviewCount || 0,\n    autoPostCount: 0,\n    splitCount: 0,\n    totalCount: item.totalCount || 0,\n    truncationWarning: item.truncationWarning || false\n  }\n}];"
+      },
+      "id": "d50d7589-f26c-4927-b288-c68650ae0613",
+      "name": "Code: Zero Results Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        -304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build one QBO sparse-update body per update item.\n// (Was $input.first() — a long-standing bug that posted only the FIRST\n// update of every run and dropped the rest; fixed 2026-07-13.)\nconst OUT = [];\nfor (const _it of $input.all()) {\n  const item = _it.json;\n\n  // Single line — no Class tags, entity goes into memo instead\n  const amount = item.updateType === 'split' ? (item.hwAmount + item.hvhAmount) : item.amount;\n  const line = [{\n    Id: item.lineId || '1',\n    DetailType: 'AccountBasedExpenseLineDetail',\n    Amount: amount,\n    AccountBasedExpenseLineDetail: {\n      AccountRef: { value: item.newAccountId, name: item.newAccountName }\n    }\n  }];\n\n  let entityTag;\n  if (item.updateType === 'split') {\n    entityTag = `[Split HW:${item.hwPct}% / CompanyB:${item.hvhPct}%]`;\n  } else {\n    const label = item.className === 'Company B LLC' ? 'CompanyB' : item.className;\n    entityTag = `[${label}]`;\n  }\n\n  const stripTags = s => (s || '').replace(/\\s*\\[(?:CompanyA|CompanyB|Personal|Split HW:[^\\]]*)\\]/gi, '').trim();\nconst originalMemo = stripTags(item.memo || '');\n  const newMemo = originalMemo ? `${originalMemo} ${entityTag}` : entityTag;\n\n  OUT.push({\n    json: {\n      ...item,\n      qboBody: {\n        Id: item.txId,\n        SyncToken: item.syncToken,\n        PaymentType: item.paymentType || 'CreditCard',\n        PrivateNote: newMemo,\n        sparse: true,\n        Line: line\n      }\n    }\n  });\n}\nreturn OUT;"
+      },
+      "id": "50614afb-96ad-4f7b-8201-997e3b41c802",
+      "name": "Code: Build QBO Request Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        -544
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/purchase?minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.qboBody }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 600
+            }
+          },
+          "response": {
+            "response": {}
+          }
+        }
+      },
+      "id": "37248de0-8967-46d6-9ec4-9967d30e19f5",
+      "name": "QBO: Update Transaction Class + Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        -544
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "notes": "FIX Bug 3: Now uses pre-built qboBody from 'Code: Build QBO Request Body' which includes both CompanyA AND Company B LLC lines for split transactions. Uses QBO sparse update — only updates fields specified, leaves vendor/date/payment account untouched."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collect all QBO HTTP responses from this run\nconst items = $input.all();\nconst errors = items.filter(i => i.json.Fault || i.json.error);\nconst successes = items.filter(i => !i.json.Fault && !i.json.error);\n\n// FIX: QBO HTTP responses overwrite item.json, so metadata must come from\n// the classification node (not from the overwritten QBO response items)\nlet meta;\ntry { meta = $('Code: Parse Claude Categories').first().json; }\ncatch (e) { meta = $('Code: All Matched Summary').first().json; }\n\nreturn [{\n  json: {\n    successCount: successes.length,\n    errorCount: errors.length,\n    errors: errors.map(e => ({ fault: e.json.Fault, raw: JSON.stringify(e.json).substring(0, 200) })),\n    needsReview: meta.needsReview || [],\n    reviewCount: meta.reviewCount || 0,\n    autoPostCount: meta.autoPostCount || 0,\n    splitCount: meta.splitCount || 0,\n    totalCount: meta.totalCount || 0,\n    truncationWarning: meta.truncationWarning || false\n  }\n}];"
+      },
+      "id": "6f01df14-7d43-403a-832f-5eb6991d79de",
+      "name": "Code: Collect All Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1728,
+        -544
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $('Code: Collect All Results').isExecuted ? $('Code: Collect All Results').first().json.reviewCount : $('Code: Zero Results Summary').first().json.reviewCount }}",
+              "operation": "largerEqual",
+              "value2": 1
+            }
+          ]
+        }
+      },
+      "id": "7dedb7ec-8e51-4ef1-ba7a-5d8951286afc",
+      "name": "IF: Any Items Need Review?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        2176,
+        -464
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Emit review prompts GROUPED by vendor (one tap classifies the whole vendor).\n// Vendors with a single transaction, or no vendor name, stay as individual prompts.\nlet _src;\ntry { _src = $('Code: Collect All Results').first().json; } catch(e) { _src = $('Code: Zero Results Summary').first().json; }\nconst needsReview = _src.needsReview || [];\nif (needsReview.length === 0) return [];\n\nconst norm = v => (v || '').toString().toLowerCase().replace(/[^a-z& ]/g, ' ').replace(/\\s+/g, ' ').trim();\n\nconst groups = {};\nconst singles = [];\nfor (const tx of needsReview) {\n  const key = norm(tx.vendor);\n  if (!key || key === 'unknown vendor') { singles.push(tx); continue; }\n  (groups[key] = groups[key] || []).push(tx);\n}\n\nconst out = [];\nfor (const [key, txs] of Object.entries(groups)) {\n  if (txs.length === 1) { singles.push(txs[0]); continue; }\n  const total = Math.round(txs.reduce((s, t) => s + (t.amount || 0), 0) * 100) / 100;\n  const dates = txs.map(t => t.txnDate).sort();\n  const sample = txs.slice(0, 4).map(t => '  - ' + t.txnDate + '  $' + t.amount).join('\\n')\n    + (txs.length > 4 ? '\\n  ...and ' + (txs.length - 4) + ' more' : '');\n  const cards = [...new Set(txs.map(t => t.paidFrom).filter(Boolean))];\n  const accts = [...new Set(txs.map(t => t.currentAccount).filter(Boolean))];\n  out.push({ isGroup: true, vendorKey: key.slice(0, 45), vendorName: txs[0].vendor,\n             count: txs.length, total, firstDate: dates[0], lastDate: dates[dates.length - 1], sample,\n             cards: cards.join(', '), currentAccounts: accts.join(', ') });\n}\nfor (const tx of singles) out.push({ ...tx, isGroup: false });\n\n// Cap prompts per run — Telegram group limit is ~20 messages/minute.\n// Re-run WF3 to send the next batch once these are answered.\nconst BATCH_SIZE = 25;\nconst batch = out.slice(0, BATCH_SIZE);\nconst remainingAfterBatch = out.length - batch.length;\n\nreturn batch.map((o, i) => ({ json: { ...o, reviewIndex: i + 1, reviewTotal: batch.length, remainingAfterBatch } }));"
+      },
+      "id": "833fb465-364d-4dd4-902c-53ddcce59296",
+      "name": "Code: Emit One Review Item at a Time",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        -544
+      ]
+    },
+    {
+      "parameters": {
+        "content": "\nWF3b \n\nClassification Callback \n\nTelegram button tap \n\nHandles your entity classification responses for ambiguous transactions from WF3 \n\n",
+        "height": 272,
+        "width": 592
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1184,
+        -544
+      ],
+      "id": "912e7697-3b39-4c3b-bbe9-f164cda75639",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "WF3 \n\nMonthly Reconciliation \n\n1st of month 8 AM HST \n\nPulls CC transactions from QBO, Claude categorizes & classifies by entity, posts to QBO with Class tags \n\n\n",
+        "height": 272,
+        "width": 592
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1424,
+        -1280
+      ],
+      "id": "334000be-a486-4d97-8f7e-903e2e2b4e80",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT Id, Name, FullyQualifiedName FROM Account WHERE AccountType = 'Expense' AND Active = true MAXRESULTS 200\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "81ffbcb9-ec4c-44a2-ba19-818edebdb5ee",
+      "name": "QBO: Fetch Expense Accounts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -912,
+        -592
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "notes": "Fetches all active expense accounts from QBO at run time. Used by Code: Build Lookup Maps to replace hardcoded account IDs."
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT Id, Name FROM Class WHERE Active = true\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "351c0ac6-b83c-4022-b83b-27615bbaf4e9",
+      "name": "QBO: Fetch Classes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -688,
+        -592
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "notes": "Fetches CompanyA and Company B LLC class IDs from QBO at run time."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build name→ID maps from QBO responses fetched at start of this run\nconst accountData = $('QBO: Fetch Expense Accounts').first().json;\nconst classData = $input.first().json;\n\nconst accountMap = {};\n// Key on BOTH leaf Name and FullyQualifiedName — a transaction's AccountRef.name\n// comes back qualified (e.g. 'Car & Truck:Vehicle gas & fuel') while Name is the leaf.\n(accountData.QueryResponse?.Account || []).forEach(a => {\n  if (a.Name) accountMap[a.Name] = a.Id;\n  if (a.FullyQualifiedName) accountMap[a.FullyQualifiedName] = a.Id;\n});\n\nconst classMap = {};\n(classData.QueryResponse?.Class || []).forEach(c => { classMap[c.Name] = c.Id; });\n\n// Pass date range forward so QBO: Fetch Uncategorized Transactions can use startDate/endDate\nconst dateRange = $('Code: Set Prior Month Date Range').first().json;\n\nreturn [{ json: { ...dateRange, accountMap, classMap } }];"
+      },
+      "id": "b4c1045a-e865-424a-863e-eeffecefc3f6",
+      "name": "Code: Build Lookup Maps",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        -592
+      ],
+      "notes": "Builds dynamic accountMap and classMap from live QBO data. No hardcoded IDs needed."
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT Id, Name FROM Class WHERE Active = true\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ae668a66-5a50-4a41-9e89-81fd463156ef",
+      "name": "QBO: Fetch Classes WF3b",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        192,
+        -1504
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      },
+      "notes": "Fetches class IDs dynamically for WF3b callback path. Replaces hardcoded QBO_CLASS_ID_HW and QBO_CLASS_ID_HVH placeholders."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+          "text": "={{ 'Monthly Reconciliation Complete - ' + $('Code: Set Prior Month Date Range').first().json.monthLabel + '\\n\\nAuto-posted: ' + $json.autoPostCount + ' transactions\\nSplit: ' + $json.splitCount + '\\nNeeds review: ' + $json.reviewCount + '\\nErrors: ' + ($json.errorCount || 0) + '\\nTotal: ' + $json.totalCount }}",
+          "parse_mode": "Markdown"
+        },
+        "options": {}
+      },
+      "id": "tg-recon-summary",
+      "name": "Telegram: Reconciliation Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1952,
+        -464
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+          "text": "={{ $json.isGroup ? ('\\u2753 Classify VENDOR (' + $json.reviewIndex + '/' + $json.reviewTotal + ')\\n\\n'    + $json.vendorName + '\\n'    + $json.count + ' transactions \\u2014 $' + $json.total + '\\n'    + $json.firstDate + ' \\u2192 ' + $json.lastDate + '\\n'    + '\\ud83d\\udcb3 Card: ' + ($json.cards || 'n/a') + '\\n'    + '\\ud83d\\udcd2 Now in QBO: ' + ($json.currentAccounts || 'n/a') + '\\n'    + $json.sample    + '\\n\\nOne tap classifies ALL of them.') : ('\\u2753 Classify Transaction (' + $json.reviewIndex + '/' + $json.reviewTotal + ')\\n\\n'    + 'Vendor: ' + $json.vendor + '\\n'    + 'Amount: $' + $json.amount + '\\n'    + 'Date: ' + $json.txnDate + '\\n'    + '\\ud83d\\udcb3 Card: ' + ($json.paidFrom || 'n/a') + '\\n'    + '\\ud83d\\udcd2 Now in QBO: ' + ($json.currentAccount || 'n/a') + '\\n'    + (($json.qbo_account && $json.qbo_account !== $json.currentAccount) ? ('\\u27a1\\ufe0f Will move to: ' + $json.qbo_account + '\\n') : '')    + 'Memo: ' + ($json.memo || 'none') + '\\n'    + 'Claude says: ' + ($json.reason || 'low confidence')) }}",
+          "reply_markup": "={{ JSON.stringify({ inline_keyboard: $json.isGroup ? [[{ text: 'CompanyA (' + $json.count + ')', callback_data: 'GHW::' + $json.vendorKey }, { text: 'Hawaii VH (' + $json.count + ')', callback_data: 'GHVH::' + $json.vendorKey }],[{ text: 'Split 50/50', callback_data: 'GSP50::' + $json.vendorKey }, { text: 'Skip', callback_data: 'GSKIP::' + $json.vendorKey }],[{ text: '→ Personal (Owner Draw)', callback_data: 'GPERS::' + $json.vendorKey }],[{ text: '🔎 Review individually', callback_data: 'GIND::' + $json.vendorKey },{ text: 'ℹ️ More info', callback_data: 'GINFO::' + $json.vendorKey }]] : [[{ text: 'CompanyA', callback_data: 'HW::' + $json.id }, { text: 'Hawaii VH', callback_data: 'CompanyB::' + $json.id }],[{ text: 'Split 50/50', callback_data: 'SP50::' + $json.id }, { text: 'Skip', callback_data: 'SKIP::' + $json.id }],[{ text: '→ Personal (Owner Draw)', callback_data: 'PERS::' + $json.id }]] }) }}"
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3500
+            }
+          }
+        }
+      },
+      "id": "tg-ask-classification",
+      "name": "Telegram: Ask for Classification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2608,
+        -544
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "id": "39382313-4397-4ddf-ae62-c64e8e3e5b67",
+      "name": "DT: Load Vendor Memory",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -448,
+        -144
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic rules + learned vendor memory run BEFORE Claude.\n// Input items = vendor_memory rows (via DT: Load Vendor Memory).\nconst memoryRows = $input.all().map(i => i.json).filter(r => r && r.vendor_key);\nconst txs = $('Code: Parse & Filter Transactions').all().map(i => i.json).filter(t => !t.noTransactions);\n\nconst norm = v => (v || '').toString().toLowerCase().replace(/[^a-z& ]/g, ' ').replace(/\\s+/g, ' ').trim();\n\nconst memMap = {};\nmemoryRows.forEach(r => { memMap[r.vendor_key] = r; });\n\n// Known split ratios — deterministic, never left to the LLM\nconst RULES = [\n  { re: /(heco|hawaii(an)? electric)/, entity: 'SPLIT', hw: 50, hvh: 50, account: 'Utilities', reason: 'Rule: HECO electricity 50/50' },\n  { re: /(spectrum|charter comm)/, entity: 'SPLIT', hw: 60, hvh: 40, account: 'Computer & Internet', reason: 'Rule: Spectrum internet 60/40' },\n  { re: /(verizon|t.?mobile|at\\s?&\\s?t|\\batt\\b|mint mobile)/, entity: 'SPLIT', hw: 70, hvh: 30, account: 'Utilities', reason: 'Rule: phone 70/30' }\n];\n\n// WF3b buttons store CompanyA | HawaiiVH | Split5050; main flow uses Claude's tokens\nconst ENTITY_FROM_MEMORY = { CompanyA: 'CompanyA', HawaiiVH: 'Company B LLC', Split5050: 'SPLIT', Personal: 'Personal' };\n\nconst matched = [];\nconst unmatched = [];\n\nfor (const tx of txs) {\n  const key = norm(tx.vendor);\n  const rule = RULES.find(r => r.re.test(key));\n  if (rule) {\n    matched.push({ ...tx, entity: rule.entity, qbo_account: rule.account, confidence: 'high',\n      reason: rule.reason, split_hw_pct: rule.hw, split_hvh_pct: rule.hvh, source: 'rule' });\n    continue;\n  }\n  const mem = memMap[key];\n  if (mem && ENTITY_FROM_MEMORY[mem.entity]) {\n    const entity = ENTITY_FROM_MEMORY[mem.entity];\n    matched.push({ ...tx, entity, qbo_account: mem.account_name || tx.currentAccount, confidence: 'high',\n      reason: 'Vendor memory: previously classified by ' + (mem.updated_by || 'user'),\n      split_hw_pct: entity === 'SPLIT' ? 50 : undefined, split_hvh_pct: entity === 'SPLIT' ? 50 : undefined,\n      source: 'memory' });\n    continue;\n  }\n  unmatched.push(tx);\n}\n\nconst truncationWarning = txs.some(t => t._truncationWarning);\nreturn [{ json: { transactions: unmatched, matched, count: unmatched.length, matchedCount: matched.length, truncationWarning } }];"
+      },
+      "id": "42859ec5-3bf7-4107-92c4-6db985ac5b08",
+      "name": "Code: Rules & Vendor Memory Routing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.count > 0 }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "38a4615b-6f97-420f-8f6a-8045711d1cab",
+      "name": "IF: Any For Claude?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Every transaction was handled by rules or vendor memory — skip Claude entirely\nconst { matched, truncationWarning } = $json;\nconst autoPost = matched.filter(m => m.entity !== 'SPLIT');\nconst splitTx = matched.filter(m => m.entity === 'SPLIT');\nreturn [{ json: { autoPost, splitTx, needsReview: [], autoPostCount: autoPost.length,\n  splitCount: splitTx.length, reviewCount: 0, totalCount: matched.length, truncationWarning } }];"
+      },
+      "id": "f5f0e70c-d1f5-45f3-8062-6476d341f845",
+      "name": "Code: All Matched Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Teach vendor memory from the human's button tap (WF3b)\nconst p = $('Code: Build QBO Classification Payload').first().json;\nconst norm = v => (v || '').toString().toLowerCase().replace(/[^a-z& ]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst accountId = p.qboBody?.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.value || '';\nreturn [{ json: { ...$json, vmRow: {\n  vendor_key: norm(p.vendor), vendor_name: p.vendor, entity: p.entity,\n  account_id: accountId, account_name: '',\n  updated_by: p.classifiedBy || 'telegram', updated_at: p.classifiedAt || new Date().toISOString()\n} } }];"
+      },
+      "id": "4a124313-a83f-464e-93c8-f85622daebfc",
+      "name": "Code: Prep Vendor Memory Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        -1200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_DATA_TABLE_ID"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "vendor_key",
+              "keyValue": "={{ $json.vmRow.vendor_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "vendor_key": "={{ $json.vmRow.vendor_key }}",
+            "vendor_name": "={{ $json.vmRow.vendor_name }}",
+            "entity": "={{ $json.vmRow.entity }}",
+            "account_id": "={{ $json.vmRow.account_id }}",
+            "account_name": "={{ $json.vmRow.account_name }}",
+            "updated_by": "={{ $json.vmRow.updated_by }}",
+            "updated_at": "={{ $json.vmRow.updated_at }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "cc83f324-e47e-4904-9b21-10e64ab15825",
+      "name": "DT: Upsert Vendor Memory",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1008,
+        -1200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $('Code: Parse Classification Callback').first().json.isGroup === true }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "7efc9c7d-f5d6-4438-82e4-cb2b8bcc6471",
+      "name": "IF: Group Callback?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        -1024
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $('Code: Parse Classification Callback').first().json.isSkip === true }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "9500e4c4-abd0-48a8-9805-b5bdd92f1fed",
+      "name": "IF: Group Skip?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -1024
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "={{ $('Code: Parse Classification Callback').first().json.chatId }}",
+          "text": "⏭️ Vendor group skipped — transactions left as-is.",
+          "parse_mode": "Markdown"
+        },
+        "options": {}
+      },
+      "id": "c7eab5a9-cccb-45d3-931b-068edffc0e49",
+      "name": "Telegram: Group Skip Confirmed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        144,
+        -656
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT * FROM Purchase WHERE TxnDate >= '2026-01-01' MAXRESULTS 500\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0686cfaa-e824-4ff4-80b5-feab50ffebd5",
+      "name": "QBO: Fetch Group Candidates",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        96,
+        -912
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Apply the tapped entity + Claude's per-transaction account to the whole vendor group.\nconst sel = $('Code: Filter Group Matches').first().json;\nconst purchases = $('QBO: Fetch Group Candidates').first().json.QueryResponse?.Purchase || [];\nconst byId = {};\npurchases.forEach(p => { byId[p.Id] = p; });\n\n// Account name → QBO Id\nconst acctResp = $('QBO: Fetch Accounts (Group)').first().json;\nconst accountMap = {};\n(acctResp.QueryResponse?.Account || []).forEach(a => {\n  if (a.Name) accountMap[a.Name] = a.Id;\n  if (a.FullyQualifiedName) accountMap[a.FullyQualifiedName] = a.Id;\n});\n\n// Parse Claude's per-transaction account suggestions\nlet suggestions = [];\ntry {\n  const raw = $input.first().json.content?.[0]?.text || '[]';\n  suggestions = JSON.parse(raw.trim().replace(/^```(json)?/, '').replace(/```$/, '').trim());\n} catch (e) {\n  suggestions = [];  // fall back to keeping existing accounts\n}\nconst suggestedBy = {};\nsuggestions.forEach(s => { if (s && s.id) suggestedBy[s.id] = s; });\n\nif (!sel.matchIds || sel.matchIds.length === 0) {\n  return [{ json: { noneLeft: true, chatId: sel.chatId, vendorKey: sel.vendorKey } }];\n}\n\nconst stripTags = s => (s || '').replace(/\\s*\\[(?:CompanyA|CompanyB|Personal|Split HW:[^\\]]*)\\]/gi, '').trim();\n\nconst tagFor = e => e === 'Split5050' ? '[Split HW:50% / CompanyB:50%]'\n                  : e === 'Personal' ? '[Personal]'\n                  : (e === 'HawaiiVH' ? '[CompanyB]' : '[CompanyA]');\n\nlet reclassified = 0;\nconst out = [];\n\nfor (const id of sel.matchIds) {\n  const p = byId[id];\n  if (!p) continue;\n\n  const existingId = p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.value;\n  const existingName = p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.name || '';\n\n  // Use Claude's account only when it maps to a real QBO account and actually differs\n  // Personal = owner draw: force Distributions, ignore Claude's expense suggestion\n  const sug = suggestedBy[id];\n  let acctId = existingId, acctName = existingName;\n  if (sel.entity === 'Personal') {\n    acctId = '130'; acctName = \"Shareholders' equity:Distributions\";\n  } else if (sug && sug.qbo_account && accountMap[sug.qbo_account] && sug.qbo_account !== existingName) {\n    acctId = accountMap[sug.qbo_account];\n    acctName = sug.qbo_account;\n    reclassified++;\n  }\n\n  const memo = stripTags(p.PrivateNote || '');\n  out.push({ json: {\n    vendor: p.EntityRef?.name || p.PrivateNote || sel.vendorKey, txId: p.Id, amount: p.TotalAmt,\n    chatId: sel.chatId, entity: sel.entity, vendorKey: sel.vendorKey, classifiedBy: sel.classifiedBy,\n    accountName: acctName, wasReclassified: acctName !== existingName, reclassifiedCount: reclassified,\n    qboBody: {\n      Id: p.Id, SyncToken: p.SyncToken, PaymentType: p.PaymentType || 'CreditCard',\n      PrivateNote: memo ? memo + ' ' + tagFor(sel.entity) : tagFor(sel.entity),\n      sparse: true,\n      Line: [{\n        Id: p.Line?.[0]?.Id || '1',\n        DetailType: 'AccountBasedExpenseLineDetail',\n        Amount: p.TotalAmt,\n        AccountBasedExpenseLineDetail: { AccountRef: { value: acctId, name: acctName } }\n      }]\n    }\n  } });\n}\n\nreturn out;"
+      },
+      "id": "707c4f65-dc27-4b77-865f-5fff5c6c9219",
+      "name": "Code: Build Group Payloads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        544,
+        -848
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.noneLeft !== true }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "f2942851-d763-4510-939f-834240a10b93",
+      "name": "IF: Group Has Posts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        544,
+        -1072
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/purchase?minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.qboBody }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 600
+            }
+          },
+          "response": {
+            "response": {}
+          }
+        }
+      },
+      "id": "9a46a8ae-6c2a-43d7-abde-72084141682b",
+      "name": "QBO: Post Group Classification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        752,
+        -1104
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cb = $('Code: Parse Classification Callback').first().json;\nconst items = $('Code: Build Group Payloads').all().map(i => i.json).filter(x => !x.noneLeft);\nconst total = Math.round(items.reduce((s, x) => s + (x.amount || 0), 0) * 100) / 100;\nconst LABEL = { CompanyA: 'CompanyA', HawaiiVH: 'Company B LLC', Split5050: 'Split 50/50', Personal: 'Personal — Owner Draw (Distributions)' };\n// Telegram Markdown breaks on * _ ` [ ] — common in PayPal vendor names\nconst md = s => (s || '').toString().replace(/[*_`\\[\\]]/g, '');\n\nreturn [{ json: {\n  chatId: cb.chatId,\n  message: '✅ *' + md(items[0].vendor || cb.vendorKey) + '* — ' + items.length + ' transactions ($' + total + ') posted as ' + (LABEL[cb.entity] || cb.entity) + '\\n_By ' + md(cb.classifiedBy) + '_',\n  vmRow: { vendor_key: cb.vendorKey, vendor_name: items[0].vendor || cb.vendorKey, entity: cb.entity,\n           account_id: '', account_name: '', updated_by: cb.classifiedBy, updated_at: new Date().toISOString() }\n} }];"
+      },
+      "id": "bc2f4bb8-7c7f-4714-9cee-f82fe6830674",
+      "name": "Code: Prep Group Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        -1104
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_DATA_TABLE_ID"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "vendor_key",
+              "keyValue": "={{ $json.vmRow.vendor_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "vendor_key": "={{ $json.vmRow.vendor_key }}",
+            "vendor_name": "={{ $json.vmRow.vendor_name }}",
+            "entity": "={{ $json.vmRow.entity }}",
+            "account_id": "={{ $json.vmRow.account_id }}",
+            "account_name": "={{ $json.vmRow.account_name }}",
+            "updated_by": "={{ $json.vmRow.updated_by }}",
+            "updated_at": "={{ $json.vmRow.updated_at }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "3efb27bd-1b1b-42f6-8799-d17a6d70e504",
+      "name": "DT: Upsert Group Memory",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1152,
+        -1104
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "={{ $('Code: Prep Group Result').first().json.chatId }}",
+          "text": "={{ $('Code: Prep Group Result').first().json.message }}",
+          "parse_mode": "Markdown"
+        },
+        "options": {}
+      },
+      "id": "2e81a000-bda4-4fa4-a9ae-9111e37af329",
+      "name": "Telegram: Group Confirmed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        -1104
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "={{ $json.chatId }}",
+          "text": "ℹ️ Nothing left to post for that vendor — all its transactions are already classified."
+        },
+        "options": {}
+      },
+      "id": "61c685eb-407f-4da2-9c2f-2f93d27f4c71",
+      "name": "Telegram: Group Nothing Left",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        752,
+        -656
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Find every still-untagged transaction belonging to the tapped vendor group.\n// Account assignment happens downstream (Claude) — this step only selects.\nconst cb = $('Code: Parse Classification Callback').first().json;\nconst purchases = $input.first().json.QueryResponse?.Purchase || [];\nconst norm = v => (v || '').toString().toLowerCase().replace(/[^a-z& ]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst TAG_RE = /\\[(CompanyA|CompanyB|Split|Personal)/i;\nconst EXCLUDE_ACCOUNT_RE = /equity|distribut|transfer|owner|loan|credit card/i;\n\nconst matches = purchases.filter(p => {\n  const hasClass = p.Line?.some(l => l.AccountBasedExpenseLineDetail?.ClassRef?.name);\n  if (hasClass || TAG_RE.test(p.PrivateNote || '')) return false;\n  const acct = p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.name || '';\n  if (EXCLUDE_ACCOUNT_RE.test(acct)) return false;\n  // Match the SAME key the prompt was built from: many QBO purchases have no\n  // vendor record, so the prompt falls back to the memo. Matching on EntityRef\n  // alone silently missed every memo-derived group (~166 of 315 transactions).\n  const vname = p.EntityRef?.name || p.PrivateNote || 'Unknown Vendor';\n  return norm(vname).slice(0, 45) === cb.vendorKey;\n});\n\n// Compact shape for Claude — memo is what distinguishes e.g. COSTCO GAS from COSTCO WHSE\nconst forClaude = matches.map(p => ({\n  id: p.Id,\n  memo: p.PrivateNote || '',\n  amount: p.TotalAmt,\n  txnDate: p.TxnDate,\n  currentAccount: p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.name || ''\n}));\n\nreturn [{ json: {\n  vendorKey: cb.vendorKey, entity: cb.entity, chatId: cb.chatId, classifiedBy: cb.classifiedBy,\n  matchIds: matches.map(p => p.Id),\n  transactions: forClaude,\n  count: forClaude.length\n} }];"
+      },
+      "id": "code-filter-group-matches",
+      "name": "Code: Filter Group Matches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        -1024
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT Id, Name, FullyQualifiedName FROM Account WHERE AccountType = 'Expense' AND Active = true MAXRESULTS 200\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "qbo-fetch-accounts-group",
+      "name": "QBO: Fetch Accounts (Group)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        272,
+        -832
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.ANTHROPIC_API_KEY }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "model": "claude-sonnet-4-6",
+          "max_tokens": 8192,
+          "system": "You assign QuickBooks expense accounts to credit card transactions.\n\nThese transactions all share one QBO vendor record, but vendor records are often too broad — e.g. a single 'Costco Gas' vendor covers fuel, warehouse store runs and costco.com orders. Judge each transaction from its memo and amount, never from the vendor name.\n\nYou will be given the EXACT list of valid account names. Return a name copied verbatim from that list — do not invent or reformat. If the existing account already fits, return it unchanged. If nothing fits, return 'Uncategorized Expense'.\n\nRespond ONLY with a JSON array, no markdown: [{\"id\":\"<id>\",\"qbo_account\":\"<exact name>\"}]\n\nACCOUNT CONSOLIDATION RULE:\nFor any meal, restaurant, coffee or food purchase use exactly 'Meals & Entertainment'.\nNever use 'Meals', 'Meals & Entertainment:Meals & Entertainment' or 'Meals & Entertainment:100%' — those are duplicate/legacy accounts being retired.",
+          "messages": [
+            {
+              "role": "user",
+              "content": "={{ 'VALID QBO ACCOUNT NAMES (copy one verbatim):\\n' + ($('QBO: Fetch Accounts (Group)').first().json.QueryResponse.Account || []).map(a => '- ' + (a.FullyQualifiedName || a.Name)).join('\\n') + '\\n\\nTRANSACTIONS:\\n' + JSON.stringify($('Code: Filter Group Matches').first().json.transactions, null, 2) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "claude-accounts-group",
+      "name": "Claude: Accounts for Group",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        -944
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $('Code: Parse Classification Callback').first().json.entity === 'Individual' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "if-individual",
+      "name": "IF: Individual Review?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        120,
+        -1140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Explode a vendor group into individual transaction prompts.\n// Capped so one tap can't flood the Telegram group (limit ~20 msgs/min).\nconst sel = $('Code: Filter Group Matches').first().json;\nconst pur = $('QBO: Fetch Group Candidates').first().json.QueryResponse?.Purchase || [];\nconst byId = {}; pur.forEach(p => { byId[p.Id] = p; });\n\nconst MAX = 10;\nconst ids = (sel.matchIds || []).slice(0, MAX);\nconst overflow = (sel.matchIds || []).length - ids.length;\n\nif (ids.length === 0) {\n  return [{ json: { none: true, chatId: sel.chatId, vendorKey: sel.vendorKey } }];\n}\n\nreturn ids.map((id, i) => {\n  const p = byId[id] || {};\n  const vendor = p.EntityRef?.name || p.PrivateNote || sel.vendorKey;\n  const acct = p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.name || 'n/a';\n  const text = '\\u2753 Classify Transaction (' + (i + 1) + '/' + ids.length + ')  \\u2014 from ' + sel.vendorKey +\n    '\\n\\nVendor: ' + vendor +\n    '\\nAmount: $' + p.TotalAmt +\n    '\\nDate: ' + p.TxnDate +\n    '\\n\\ud83d\\udcb3 Card: ' + (p.AccountRef?.name || 'n/a') +\n    '\\n\\ud83d\\udcd2 Now in QBO: ' + acct +\n    '\\nMemo: ' + (p.PrivateNote || 'none') +\n    (overflow && i === ids.length - 1 ? '\\n\\n\\u26a0\\ufe0f ' + overflow + ' more not shown \\u2014 tap Review individually again after these.' : '');\n  const kb = { inline_keyboard: [\n    [{ text: 'CompanyA', callback_data: 'HW::' + id }, { text: 'Hawaii VH', callback_data: 'CompanyB::' + id }],\n    [{ text: 'Split 50/50', callback_data: 'SP50::' + id }, { text: 'Skip', callback_data: 'SKIP::' + id }],\n    [{ text: '\\u2192 Personal (Owner Draw)', callback_data: 'PERS::' + id }] ] };\n  return { json: { text, reply_markup: JSON.stringify(kb), chatId: sel.chatId } };\n});"
+      },
+      "id": "code-emit-individual",
+      "name": "Code: Emit Individual Prompts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        -1240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "={{ $json.chatId }}",
+          "text": "={{ $json.text }}",
+          "reply_markup": "={{ $json.reply_markup }}"
+        },
+        "options": {}
+      },
+      "id": "tg-individual",
+      "name": "Telegram: Send Individual Prompts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        -1240
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $('Code: Parse Classification Callback').first().json.entity === 'Info' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "if-info",
+      "name": "IF: Info Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -900,
+        -1200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT * FROM Purchase WHERE TxnDate >= '2026-01-01' MAXRESULTS 1000\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "qbo-info",
+      "name": "QBO: Fetch For Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -700,
+        -1300
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Read-only context for a transaction or vendor group. Writes nothing.\nconst cb  = $('Code: Parse Classification Callback').first().json;\nconst pur = $input.first().json.QueryResponse?.Purchase || [];\nconst mem = (() => { try { return $('DT: Load Vendor Memory').all().map(i => i.json); } catch(e) { return []; } })();\n\nconst norm = v => (v || '').toString().toLowerCase().replace(/[^a-z& ]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst TAG  = /\\[(CompanyA|CompanyB|Split HW:[^\\]]*|Personal)\\]/i;\nconst nameOf = p => p.EntityRef?.name || p.PrivateNote || 'Unknown Vendor';\n\nlet key, header;\nif (cb.isGroup) {\n  key = cb.vendorKey;\n  header = 'Vendor group: ' + key;\n} else {\n  const t = pur.find(p => p.Id === cb.txId);\n  key = norm(nameOf(t || {})).slice(0, 45);\n  header = 'Transaction ' + cb.txId + (t ? ' — $' + t.TotalAmt + ' on ' + t.TxnDate : '');\n}\n\nconst family = pur.filter(p => norm(nameOf(p)).slice(0, 45) === key);\nconst tagged = family.filter(p => TAG.test(p.PrivateNote || ''));\nconst untag  = family.filter(p => !TAG.test(p.PrivateNote || ''));\n\nconst counts = {};\ntagged.forEach(p => { const m = (p.PrivateNote || '').match(TAG); const t = m ? m[0] : '?'; counts[t] = (counts[t] || 0) + 1; });\nconst hist = Object.entries(counts).map(([k, v]) => '   ' + k + ' x' + v).join('\\n') || '   (none classified yet)';\n\nconst cards = [...new Set(family.map(p => p.AccountRef?.name).filter(Boolean))];\nconst accts = [...new Set(family.map(p => p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.name).filter(Boolean))];\nconst total = Math.round(family.reduce((s, p) => s + (p.TotalAmt || 0), 0) * 100) / 100;\nconst dates = family.map(p => p.TxnDate).filter(Boolean).sort();\n\nconst vm = mem.find(r => r && r.vendor_key === key);\nconst memLine = vm\n  ? 'Remembered as ' + vm.entity + (vm.updated_by ? ' (set by ' + vm.updated_by + ')' : '')\n  : 'No vendor memory yet — your next tap will teach it.';\n\nconst recent = family.slice(-6).map(p =>\n  '   ' + p.TxnDate + '  $' + p.TotalAmt + '  ' + (TAG.test(p.PrivateNote || '') ? '\\u2705' : '\\u23f3')\n).join('\\n');\n\nconst text = '\\u2139\\ufe0f MORE INFO\\n\\n' + header +\n  '\\n\\n\\ud83d\\udcca This vendor in 2026:' +\n  '\\n   ' + family.length + ' transactions \\u2014 $' + total +\n  (dates.length ? '\\n   ' + dates[0] + ' \\u2192 ' + dates[dates.length - 1] : '') +\n  '\\n   ' + untag.length + ' still unclassified, ' + tagged.length + ' done' +\n  '\\n\\n\\ud83c\\udff7\\ufe0f Previously classified as:\\n' + hist +\n  '\\n\\n\\ud83d\\udcb3 Cards used: ' + (cards.join(', ') || 'n/a') +\n  '\\n\\ud83d\\udcd2 Sits in: ' + (accts.join(', ') || 'n/a') +\n  '\\n\\n\\ud83e\\udde0 ' + memLine +\n  '\\n\\n\\ud83d\\udd52 Recent:\\n' + (recent || '   n/a') +\n  '\\n\\nNothing was changed. Scroll up and tap a classify button when ready.';\n\nreturn [{ json: { text, chatId: cb.chatId } }];"
+      },
+      "id": "code-info",
+      "name": "Code: Build Info Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -500,
+        -1300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "={{ $json.chatId }}",
+          "text": "={{ $json.text }}"
+        },
+        "options": {}
+      },
+      "id": "tg-info",
+      "name": "Telegram: Send Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -300,
+        -1300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
+    }
+  ],
+  "connections": {
+    "Telegram: Classification Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code: Parse Classification Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Parse Classification Callback": {
+      "main": [
+        [
+          {
+            "node": "Filter: WF3b Callbacks Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter: WF3b Callbacks Only": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Acknowledge Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: Acknowledge Classification": {
+      "main": [
+        [
+          {
+            "node": "IF: Info Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Skip or Classify?": {
+      "main": [
+        [
+          {
+            "node": "QBO: Fetch Transaction by ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: Skip Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Fetch Transaction by ID": {
+      "main": [
+        [
+          {
+            "node": "Code: Parse Fetched Transaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Build QBO Classification Payload": {
+      "main": [
+        [
+          {
+            "node": "QBO: Post Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Post Classification": {
+      "main": [
+        [
+          {
+            "node": "Code: Prep Vendor Memory Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule: 1st of Month 8AM HST": {
+      "main": [
+        [
+          {
+            "node": "Code: Set Prior Month Date Range",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Fetch Uncategorized Transactions": {
+      "main": [
+        [
+          {
+            "node": "Code: Parse & Filter Transactions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Parse & Filter Transactions": {
+      "main": [
+        [
+          {
+            "node": "IF: Any Transactions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Any Transactions?": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Nothing to Process",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "DT: Load Vendor Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Batch Transactions for Claude": {
+      "main": [
+        [
+          {
+            "node": "Claude: Categorize & Classify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: Categorize & Classify": {
+      "main": [
+        [
+          {
+            "node": "Code: Parse Claude Categories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Parse Claude Categories": {
+      "main": [
+        [
+          {
+            "node": "Code: Build QBO Update Payloads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Build QBO Update Payloads": {
+      "main": [
+        [
+          {
+            "node": "Code: Split Into Individual Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Split Into Individual Updates": {
+      "main": [
+        [
+          {
+            "node": "IF: Has Updates to Post?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Has Updates to Post?": {
+      "main": [
+        [
+          {
+            "node": "Code: Zero Results Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code: Build QBO Request Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Build QBO Request Body": {
+      "main": [
+        [
+          {
+            "node": "QBO: Update Transaction Class + Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Update Transaction Class + Account": {
+      "main": [
+        [
+          {
+            "node": "Code: Collect All Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Any Items Need Review?": {
+      "main": [
+        [
+          {
+            "node": "Code: Emit One Review Item at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Set Prior Month Date Range": {
+      "main": [
+        [
+          {
+            "node": "QBO: Fetch Expense Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Fetch Expense Accounts": {
+      "main": [
+        [
+          {
+            "node": "QBO: Fetch Classes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Fetch Classes": {
+      "main": [
+        [
+          {
+            "node": "Code: Build Lookup Maps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Build Lookup Maps": {
+      "main": [
+        [
+          {
+            "node": "QBO: Fetch Uncategorized Transactions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Parse Fetched Transaction": {
+      "main": [
+        [
+          {
+            "node": "QBO: Fetch Classes WF3b",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Fetch Classes WF3b": {
+      "main": [
+        [
+          {
+            "node": "Code: Build QBO Classification Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Collect All Results": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Reconciliation Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Zero Results Summary": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Reconciliation Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: Reconciliation Summary": {
+      "main": [
+        [
+          {
+            "node": "IF: Any Items Need Review?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Emit One Review Item at a Time": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Ask for Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DT: Load Vendor Memory": {
+      "main": [
+        [
+          {
+            "node": "Code: Rules & Vendor Memory Routing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Rules & Vendor Memory Routing": {
+      "main": [
+        [
+          {
+            "node": "IF: Any For Claude?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Any For Claude?": {
+      "main": [
+        [
+          {
+            "node": "Code: Batch Transactions for Claude",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code: All Matched Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: All Matched Summary": {
+      "main": [
+        [
+          {
+            "node": "Code: Build QBO Update Payloads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Prep Vendor Memory Row": {
+      "main": [
+        [
+          {
+            "node": "DT: Upsert Vendor Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DT: Upsert Vendor Memory": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Classification Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Group Callback?": {
+      "main": [
+        [
+          {
+            "node": "IF: Group Skip?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF: Skip or Classify?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Group Skip?": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Group Skip Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "QBO: Fetch Group Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Fetch Group Candidates": {
+      "main": [
+        [
+          {
+            "node": "Code: Filter Group Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Build Group Payloads": {
+      "main": [
+        [
+          {
+            "node": "IF: Group Has Posts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Group Has Posts?": {
+      "main": [
+        [
+          {
+            "node": "QBO: Post Group Classification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: Group Nothing Left",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Post Group Classification": {
+      "main": [
+        [
+          {
+            "node": "Code: Prep Group Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Prep Group Result": {
+      "main": [
+        [
+          {
+            "node": "DT: Upsert Group Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DT: Upsert Group Memory": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Group Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Filter Group Matches": {
+      "main": [
+        [
+          {
+            "node": "IF: Individual Review?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Fetch Accounts (Group)": {
+      "main": [
+        [
+          {
+            "node": "Claude: Accounts for Group",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: Accounts for Group": {
+      "main": [
+        [
+          {
+            "node": "Code: Build Group Payloads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Individual Review?": {
+      "main": [
+        [
+          {
+            "node": "Code: Emit Individual Prompts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "QBO: Fetch Accounts (Group)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Emit Individual Prompts": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Send Individual Prompts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Info Request?": {
+      "main": [
+        [
+          {
+            "node": "QBO: Fetch For Info",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF: Group Callback?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Fetch For Info": {
+      "main": [
+        [
+          {
+            "node": "Code: Build Info Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Build Info Message": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Send Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

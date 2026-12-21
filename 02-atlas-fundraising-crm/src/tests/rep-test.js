@@ -1,0 +1,20 @@
+const {chromium}=require(process.argv[2]+"/node_modules/playwright");
+(async()=>{const b=await chromium.launch();const out=process.argv[4],f="file://"+process.argv[3];const errs=[];
+ const p=await (await b.newContext({viewport:{width:1300,height:1000},colorScheme:"dark"})).newPage();p.on("pageerror",e=>errs.push(e.message));
+ await p.goto(f);await p.waitForTimeout(2500);
+ await p.evaluate(()=>{CRMSTATE="ready";CANW=true;ADMIN=true;ME="u_me";MYNAME="Aamir";DB={collection:()=>({doc:()=>({set:async()=>{},delete:async()=>{}})}),doc:()=>({set:async()=>{}})};
+  const A=ALL.find(r=>r.id==="NIM13088"),B=ALL.find(r=>r.id==="NIM10117");window.A=A;
+  CRM[A.id]={stage:"Gave",owners:["u_me"],next:"Send thank-you",nextDate:"2026-11-20",gifts:[{id:"g1",date:"2026-10-05",amt:2500,kind:"Collection (Jumu'ah / event)",pay:"Cash",camp:"Girls' Community Centre Appeal",fund:"Girls' Community Centre (restricted)",fr:"Aamir",rcpt:"Yes – paper",ga:"Not applicable (organisation)",status:"Received",src:"Manual"},{id:"g2",date:"2026-11-12",amt:400,kind:"Donation",pay:"Card",camp:"Ramadan 2027",fund:"Zakat fund",fr:"Aamir",ga:"Eligible – declaration held",status:"Received"},{id:"g3",date:"2026-11-14",amt:200,kind:"Donation",pay:"Cash",ga:"Eligible – declaration needed",status:"Received"}],
+   opps:[{id:"o1",name:"Ramadan appeal",type:"Collection / appeal application",amt:8000,conf:5,status:"Submitted",askDate:"2026-12-01",date:"2027-02-19",camp:"Ramadan 2027",fr:"Aamir",ga:"Eligible – declaration needed"}],pledges:[{id:"p1",name:"Sisters raise",amt:3000,status:"Confirmed",date:"2027-01-15",fr:"Sara"}],events:[{id:"e1",name:"Visit",kind:"Visit / meeting",status:"Held",date:"2026-11-01",raised:0}]};
+  CRM[B.id]={stage:"Cultivating",opps:[{id:"o2",name:"Grant",type:"Grant application",amt:20000,status:"Under prep",date:"2027-03-01"}]};
+  CONSENT[A.id]={overall:"Happy to be contacted",channels:{email:"Opted in"},date:"2026-11-01",review:"2028-11-01"};
+  TICKETS=[{id:"SD-1",uid:"u_me",title:"Test",cat:"Bug or error",prio:"Normal",area:"Map",at:Date.now()}];SETTINGS={targets:{"2026":50000}};location.hash="reports"});
+ await p.waitForTimeout(400);
+ const res=await p.evaluate(()=>REPORTS.map(r=>{REP.id=r.id;renderReports();const R=r.rows(r.fy?REP.fy:null),csv=toCSV(r,R);return`${r.id}: ${R.length} rows, csv lines ${csv.split("\r\n").length}, sum: ${document.getElementById("repSum").textContent.replace(/\s+/g," ").slice(0,90)}`}));
+ console.log(res.join("\n"));
+ await p.evaluate(()=>{REP.id="giftaid";renderReports()});await p.screenshot({path:out+"/reports.png"});
+ await p.evaluate(()=>{location.hash="fundraising"});await p.waitForTimeout(400);
+ console.log("GA panel:",(await p.textContent(".gap")).replace(/\s+/g," ").slice(0,200));
+ await p.evaluate(()=>openDrawer(A,"opps"));console.log("opp GA field:",await p.evaluate(()=>!!document.getElementById("oGa")),"pledge:",await p.evaluate(()=>{openDrawer(A,"pledges");return !!document.getElementById("pGa")}));
+ console.log("csv injection guard:",await p.evaluate(()=>toCSV({cols:[["a","A",x=>x]]},["=SUM(A1)","plain, comma"])));
+ console.log("errors",errs);await b.close()})();

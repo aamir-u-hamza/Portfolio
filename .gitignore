@@ -1,0 +1,26 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*credentials*.json
+*.pem
+*.key
+
+# Data that must stay local
+*.pbix
+*.xlsx
+**/site/data.json
+**/site/districts.json
+**/site/places.json
+
+# Dependencies and build output
+node_modules/
+dist/
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

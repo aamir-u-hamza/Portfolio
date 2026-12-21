@@ -1,0 +1,123 @@
+<mxfile host="65bd71144e">
+    <diagram id="jenbot" name="JenBot Architecture">
+        <mxGraphModel dx="2009" dy="1197" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1200" pageHeight="900" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="10" value="&lt;font size=&quot;18&quot;&gt;&lt;b&gt;JenBot — Jensten Internal AI Agent (End-to-End)&lt;/b&gt;&lt;/font&gt;" style="text;html=1;align=left;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="10" width="740" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="11" value="Scenario: Emma Davies (Retail Broking) asks — What is the max EL limit for Haulage Couriers?" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontColor=#555555;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="44" width="740" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="12" value="&lt;b&gt;Emma Davies — Retail Broking&lt;/b&gt;&lt;br/&gt;What is the max EL limit for Haulage Couriers?" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;align=center;" parent="1" vertex="1">
+                    <mxGeometry x="230" y="72" width="310" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="80" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6c8ebf;strokeWidth=2;" parent="1" source="12" target="20" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="20" value="&lt;b&gt;LAYER 1 — Copilot Studio: JenBot Declarative Agent&lt;/b&gt;" style="swimlane;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;startSize=26;fontColor=#1d4ed8;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="140" width="740" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="21" value="&lt;b&gt;NLP Processing&lt;/b&gt;&lt;br/&gt;Intent: product lookup&lt;br/&gt;Entity: Haulage Couriers&lt;br/&gt;Type: EL limit query" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=6;" parent="20" vertex="1">
+                    <mxGeometry x="8" y="32" width="195" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="22" value="&lt;b&gt;Knowledge Source (RAG)&lt;/b&gt;&lt;br/&gt;PDF: Product &amp;amp; Risk Guide&lt;br/&gt;SharePoint /sites/products&lt;br/&gt;Retrieved: Liability chunk" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" parent="20" vertex="1">
+                    <mxGeometry x="218" y="32" width="195" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="23" value="&lt;b&gt;JenBot Grounded Response&lt;/b&gt;&lt;br/&gt;Haulage Couriers: EL £10m, PL £2m–£10m&lt;br/&gt;Up to 15 vehicles&lt;br/&gt;Contact: liability@contoso.com / 0800 3081 151" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;spacingLeft=6;" parent="20" vertex="1">
+                    <mxGeometry x="428" y="32" width="300" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="81" value="Agent Action fires after every response" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#9673a6;fontColor=#9673a6;fontSize=10;" parent="1" source="20" target="30" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="30" value="&lt;b&gt;LAYER 2 — Power Automate: JenBot-QueryLog-v1&lt;/b&gt;" style="swimlane;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;startSize=26;fontColor=#6d28d9;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="287" width="740" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="31" value="&lt;b&gt;Trigger&lt;/b&gt;&lt;br/&gt;logQueryAction fires&lt;br/&gt;from Copilot Studio" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;spacingLeft=6;" parent="30" vertex="1">
+                    <mxGeometry x="8" y="32" width="162" height="58" as="geometry"/>
+                </mxCell>
+                <mxCell id="32" value="&lt;b&gt;Enrich M365 Identity&lt;/b&gt;&lt;br/&gt;User: emma.davies@contoso.com&lt;br/&gt;Dept: Retail Broking (auto)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;spacingLeft=6;" parent="30" vertex="1">
+                    <mxGeometry x="185" y="32" width="200" height="58" as="geometry"/>
+                </mxCell>
+                <mxCell id="33" value="&lt;b&gt;Write to SharePoint List&lt;/b&gt;&lt;br/&gt;Category: Liability | Summary: EL £10m, 15 veh&lt;br/&gt;Timestamp: 2026-06-05 09:42 UTC" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;spacingLeft=6;" parent="30" vertex="1">
+                    <mxGeometry x="400" y="32" width="328" height="58" as="geometry"/>
+                </mxCell>
+                <mxCell id="82" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;" parent="1" source="30" target="40" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="40" value="&lt;font style=&quot;font-size: 12px;&quot;&gt;&lt;b style=&quot;&quot;&gt;LAYER 3 — SharePoint List: JenBot Usage Log&lt;/b&gt;&lt;br&gt;Row written: 2026-06-05 09:42 | Emma Davies | Retail Broking | Liability | EL £10m 15 vehicles | SES-016&lt;br&gt;30 rows total in June 2026 demo dataset · 9 product categories · 7 departments&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;align=left;spacingLeft=10;verticalAlign=top;spacingTop=6;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="403" width="740" height="77" as="geometry"/>
+                </mxCell>
+                <mxCell id="83" value="Fabric Data Pipeline (nightly extract)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d79b00;fontColor=#d79b00;fontSize=10;" parent="1" source="40" target="50" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="50" value="&lt;b&gt;LAYER 4 — Microsoft Fabric Lakehouse (OneLake · ETL)&lt;/b&gt;" style="swimlane;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;startSize=26;fontColor=#92400e;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="496" width="740" height="125" as="geometry"/>
+                </mxCell>
+                <mxCell id="51" value="&lt;b&gt;Bronze — Raw Ingest&lt;/b&gt;&lt;br/&gt;SharePoint API to OneLake&lt;br/&gt;Raw JSON, all 30 rows&lt;br/&gt;No transform. Append-only.&lt;br/&gt;Delta partition by date" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;spacingLeft=6;" parent="50" vertex="1">
+                    <mxGeometry x="8" y="32" width="213" height="85" as="geometry"/>
+                </mxCell>
+                <mxCell id="52" value="&lt;b&gt;Silver — Dataflow Gen2&lt;/b&gt;&lt;br/&gt;Table: jenbot_query_log&lt;br/&gt;Typed columns, deduped&lt;br/&gt;Timestamp parsed to Date&lt;br/&gt;ProductCategory normalised" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=6;" parent="50" vertex="1">
+                    <mxGeometry x="236" y="32" width="213" height="85" as="geometry"/>
+                </mxCell>
+                <mxCell id="53" value="&lt;b&gt;Gold — Monthly Aggregates&lt;/b&gt;&lt;br/&gt;Delta tables for DirectLake&lt;br/&gt;Liability: 7 queries (top this month)&lt;br/&gt;Property: 6 | Commercial: 5&lt;br/&gt;Peak: 6 June (6 queries that day)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;spacingLeft=6;" parent="50" vertex="1">
+                    <mxGeometry x="464" y="32" width="264" height="85" as="geometry"/>
+                </mxCell>
+                <mxCell id="84" value="Power BI DirectLake connection" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#b85450;fontColor=#b85450;fontSize=10;" parent="1" source="50" target="60" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="60" value="&lt;b&gt;LAYER 5 — Power BI: JenBot Usage Dashboard (Monthly)&lt;/b&gt;" style="swimlane;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;startSize=26;fontColor=#9d174d;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="645" width="740" height="108" as="geometry"/>
+                </mxCell>
+                <mxCell id="61" value="&lt;b&gt;Bar Chart&lt;/b&gt;&lt;br/&gt;Queries by Category&lt;br/&gt;Liability 7. Property 6.&lt;br/&gt;Commercial 5." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=6;" parent="60" vertex="1">
+                    <mxGeometry x="8" y="32" width="165" height="68" as="geometry"/>
+                </mxCell>
+                <mxCell id="62" value="&lt;b&gt;Line Chart&lt;/b&gt;&lt;br/&gt;Daily Volume June 2026&lt;br/&gt;Peak: 6 Jun (6 queries)&lt;br/&gt;Avg: 4.3 per day" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=6;" parent="60" vertex="1">
+                    <mxGeometry x="188" y="32" width="165" height="68" as="geometry"/>
+                </mxCell>
+                <mxCell id="63" value="&lt;b&gt;Table: Top Questions&lt;/b&gt;&lt;br/&gt;EL limit Haulage Couriers&lt;br/&gt;Thatched property eligible?&lt;br/&gt;Grade 1 listed building?" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=6;" parent="60" vertex="1">
+                    <mxGeometry x="368" y="32" width="180" height="68" as="geometry"/>
+                </mxCell>
+                <mxCell id="64" value="&lt;b&gt;Donut: By Team&lt;/b&gt;&lt;br/&gt;Retail Broking 40%&lt;br/&gt;Underwriting 33%&lt;br/&gt;Acct Management 27%" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;align=left;spacingLeft=6;" parent="60" vertex="1">
+                    <mxGeometry x="563" y="32" width="165" height="68" as="geometry"/>
+                </mxCell>
+                <mxCell id="70" value="&lt;b&gt;Build Environment&lt;/b&gt;" style="swimlane;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=14;startSize=32;fontColor=#333333;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="773" y="72" width="210" height="683" as="geometry">
+                        <mxRectangle x="773" y="72" width="159" height="32" as="alternateBounds"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="71" value="&lt;b&gt;VS Code&lt;/b&gt;&lt;br/&gt;Primary IDE&lt;br/&gt;linux · Terminal + Git" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="40" width="193" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="72" value="&lt;b&gt;Claude Code&lt;/b&gt;&lt;br/&gt;claude-sonnet-4-6&lt;br/&gt;AI-assisted development" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="103" width="193" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="73" value="&lt;b&gt;MCP (Model Context Protocol)&lt;/b&gt;&lt;br/&gt;n8n · Hostinger · Trigger.dev&lt;br/&gt;Live infra from the IDE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="166" width="193" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="74" value="&lt;b&gt;n8n (self-hosted VPS)&lt;/b&gt;&lt;br/&gt;n8n.example.com&lt;br/&gt;Live proof-of-concept flow" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="229" width="193" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="75" value="&lt;b&gt;Claude API (Haiku 4.5)&lt;/b&gt;&lt;br/&gt;NLP backbone in n8n&lt;br/&gt;ANTHROPIC_API_KEY" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="292" width="193" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="76" value="&lt;b&gt;Power Automate&lt;/b&gt;&lt;br/&gt;Web-based flow designer&lt;br/&gt;JenBot-QueryLog-v1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="355" width="193" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="77" value="&lt;b&gt;Microsoft Fabric&lt;/b&gt;&lt;br/&gt;Lakehouse + Dataflow Gen2&lt;br/&gt;Bronze → Silver → Gold ETL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="418" width="193" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="78" value="&lt;b&gt;Power BI Desktop (free)&lt;/b&gt;&lt;br/&gt;DAX · DirectLake model&lt;br/&gt;jenbot_usage_log.csv loaded" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="481" width="193" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="79" value="&lt;b&gt;Copilot Studio&lt;/b&gt;&lt;br/&gt;powerva.microsoft.com&lt;br/&gt;JenBot agent canvas (trial)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="544" width="193" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="79b" value="&lt;b&gt;Draw.io / diagrams.net&lt;/b&gt;&lt;br/&gt;This file — edit freely&lt;br/&gt;app.diagrams.net" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="607" width="193" height="55" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

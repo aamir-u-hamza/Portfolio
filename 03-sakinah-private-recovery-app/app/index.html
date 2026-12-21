@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#10161c">
+<title>Sakinah</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310161c'/%3E%3Cpath d='M16 7l7.8 4.5v9L16 25l-7.8-4.5v-9z' fill='none' stroke='%234a9d8f' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%234a9d8f'/%3E%3C/svg%3E">
+<!--
+  SAKINAH — confidential member app (prototype)
+  Prototype v1. Single file. No dependencies. No network requests.
+
+  ⛔ RULES FOR ANYONE EDITING THIS FILE:
+     · No fetch/XHR/WebSocket/sendBeacon. Anywhere. For any reason.
+     · No external fonts, scripts, styles, images.
+     · No streak counter that resets to zero.
+     · No banned vocabulary in the UI (see 03-App/spec/01-prd.md §2).
+     · Encrypt before every write.
+  See: 03-App/spec/02-privacy-and-threat-model.md
+-->
+<style>
+:root{
+  --bg:#10161c; --bg2:#161f28; --card:#1b2733; --line:#2a3947;
+  --tx:#e8eef4; --tx2:#93a5b5; --tx3:#64798b;
+  --ac:#4a9d8f; --ac2:#3d8578; --warm:#c9a227; --slate:#54687c;
+  --r:14px; --pad:20px;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#f4f6f8; --bg2:#fff; --card:#fff; --line:#dde4ea;
+         --tx:#16212b; --tx2:#5a6b7a; --tx3:#8496a5; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{
+  background:var(--bg); color:var(--tx);
+  font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  overscroll-behavior:none; -webkit-font-smoothing:antialiased;
+}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+.hide{display:none !important}
+
+/* ---------- shell ---------- */
+#app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+     padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.top{display:flex;align-items:center;justify-content:space-between;
+     padding:14px var(--pad) 6px;position:sticky;top:0;background:var(--bg);z-index:20}
+.brand{font-size:15px;font-weight:600;letter-spacing:.06em;color:var(--tx2)}
+.exit{font-size:13px;padding:7px 13px;border:1px solid var(--line);border-radius:20px;
+      color:var(--tx2);background:var(--bg2)}
+.exit:active{background:var(--card)}
+main{flex:1;padding:6px var(--pad) 24px}
+.nav{display:flex;gap:4px;padding:8px var(--pad) 14px;border-top:1px solid var(--line);
+     background:var(--bg);position:sticky;bottom:0}
+.nav button{flex:1;padding:9px 4px;border-radius:10px;font-size:12px;color:var(--tx3);
+            display:flex;flex-direction:column;align-items:center;gap:4px}
+.nav button.on{color:var(--ac);background:var(--bg2)}
+.nav svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;
+         stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- bits ---------- */
+h1{font-size:22px;font-weight:600;margin:14px 0 4px;letter-spacing:-.01em}
+h2{font-size:15px;font-weight:600;margin:26px 0 10px;color:var(--tx2);
+   text-transform:uppercase;letter-spacing:.07em}
+h3{font-size:16px;font-weight:600;margin:18px 0 6px}
+p{margin:0 0 12px;color:var(--tx2)}
+.muted{color:var(--tx3);font-size:13.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+      padding:16px;margin-bottom:12px}
+.btn{display:block;width:100%;text-align:center;padding:15px;border-radius:var(--r);
+     background:var(--ac);color:#06120f;font-weight:600;font-size:16px;margin-bottom:10px}
+.btn:active{background:var(--ac2)}
+.btn.sec{background:var(--card);color:var(--tx);border:1px solid var(--line);font-weight:500}
+.btn.qt{background:transparent;color:var(--tx3);border:none;font-size:14px;font-weight:400}
+.btn.dgr{background:transparent;color:#c2686a;border:1px solid #4a2c2e}
+.row{display:flex;gap:8px}.row>*{flex:1}
+input[type=text],input[type=password],textarea{
+  width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:10px;
+  padding:12px;margin:4px 0 10px;outline:none}
+input:focus,textarea:focus{border-color:var(--ac)}
+textarea{resize:vertical;min-height:70px}
+label{display:block;font-size:13px;color:var(--tx3);margin-top:12px}
+
+/* ---------- lock ---------- */
+#lock{position:fixed;inset:0;background:var(--bg);z-index:100;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+.mark{width:62px;height:62px;margin-bottom:16px}
+.mark path{stroke:var(--ac);stroke-width:1.4;fill:none}
+.mark circle{fill:var(--ac)}
+.dots{display:flex;gap:13px;margin:22px 0 8px;height:14px}
+.dot{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--tx3)}
+.dot.f{background:var(--ac);border-color:var(--ac)}
+.pad{display:grid;grid-template-columns:repeat(3,74px);gap:12px;margin-top:18px}
+.pad button{height:66px;border-radius:50%;background:var(--card);border:1px solid var(--line);
+            font-size:24px;font-weight:300}
+.pad button:active{background:var(--ac);color:#06120f}
+.pad .fn{font-size:13px;background:transparent;border:none;color:var(--tx3)}
+.err{color:#c2686a;font-size:14px;height:20px;margin-top:10px}
+
+/* ---------- reset flow ---------- */
+#flow{position:fixed;inset:0;background:var(--bg);z-index:90;
+      display:flex;flex-direction:column;padding:24px;overflow-y:auto}
+.step{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      text-align:center;gap:18px}
+.big{font-size:27px;font-weight:600;line-height:1.3;letter-spacing:-.02em}
+.sub{font-size:16px;color:var(--tx2);max-width:340px}
+.breathe{width:150px;height:150px;border-radius:50%;border:2px solid var(--ac);
+         display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--tx2);
+         animation:br 19s ease-in-out infinite}
+@keyframes br{0%,100%{transform:scale(.7);opacity:.55}
+  21%{transform:scale(1);opacity:1} 58%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.breathe{animation:none;transform:scale(.88)}}
+.timer{font-size:52px;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.list{width:100%;max-width:360px;text-align:left}
+.list .it{background:var(--card);border:1px solid var(--line);border-radius:11px;
+          padding:13px 15px;margin-bottom:8px}
+.flowbtns{padding-top:20px;width:100%;max-width:360px;margin:0 auto}
+
+/* ---------- check-in ---------- */
+.opts{display:flex;gap:7px;margin:6px 0 4px}
+.opts button{flex:1;padding:13px 4px;border-radius:11px;background:var(--card);
+             border:1px solid var(--line);font-size:14px;color:var(--tx2)}
+.opts button.on{background:var(--ac);border-color:var(--ac);color:#06120f;font-weight:600}
+.opts.f button{font-size:22px;padding:11px 2px}
+.q{margin-bottom:20px}
+.q .lb{font-size:15px;margin-bottom:8px;color:var(--tx)}
+
+/* ---------- patterns ---------- */
+.grid{display:grid;grid-template-columns:repeat(13,1fr);gap:3px;margin:8px 0 4px}
+.cell{aspect-ratio:1;border-radius:2.5px;background:var(--bg2);border:1px solid transparent}
+.cell.l0{background:#22303c}.cell.l1{background:#2f5c56}
+.cell.l2{background:#3d8578}.cell.l3{background:#4a9d8f}
+.cell.rs{border-color:var(--warm)}
+.cell.fu{background:transparent;border:1px dashed var(--line)}
+.lg{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--tx3);margin-top:8px}
+.lg .cell{width:11px;aspect-ratio:auto;height:11px}
+.bars{margin-top:6px}
+.bar{display:flex;align-items:center;gap:9px;margin-bottom:6px;font-size:13px}
+.bar .n{width:34px;color:var(--tx3);font-size:12px}
+.bar .t{flex:1;height:8px;background:var(--bg2);border-radius:4px;overflow:hidden}
+.bar .f{height:100%;background:var(--ac);border-radius:4px}
+.stat{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line)}
+.stat:last-child{border:none}
+.stat b{font-weight:600;font-variant-numeric:tabular-nums}
+.wk{display:flex;gap:7px;margin:10px 0 2px}
+.wk div{flex:1;text-align:center}
+.wk .d{width:100%;aspect-ratio:1;border-radius:7px;background:var(--bg2);margin-bottom:4px}
+.wk .lbl{font-size:10.5px;color:var(--tx3)}
+
+/* ---------- read ---------- */
+.acc{border:1px solid var(--line);border-radius:var(--r);margin-bottom:9px;overflow:hidden;
+     background:var(--card)}
+.acc>button{width:100%;text-align:left;padding:15px 16px;font-size:15px;font-weight:500;
+            display:flex;justify-content:space-between;align-items:center;gap:10px}
+.acc .bd{padding:0 16px 16px;font-size:14.5px;color:var(--tx2);display:none}
+.acc.o .bd{display:block}
+.acc .bd p{font-size:14.5px}
+.acc .chev{color:var(--tx3);transition:transform .18s}
+.acc.o .chev{transform:rotate(90deg)}
+.ar{font-family:"Traditional Arabic","Scheherazade New",serif;font-size:22px;
+    text-align:right;direction:rtl;color:var(--tx);margin:6px 0;line-height:1.9}
+.tl{font-style:italic;color:var(--tx2);font-size:14px}
+.tr{color:var(--tx3);font-size:13.5px;margin-bottom:14px}
+.crisis{background:#2a1f1f;border-color:#4a2c2e}
+@media (prefers-color-scheme:light){.crisis{background:#fdf3f3;border-color:#e8cfcf}}
+.crisis a{color:var(--tx);text-decoration:none;font-weight:600}
+.num{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.num:last-child{border:none}
+.tag{display:inline-block;font-size:11px;padding:3px 9px;border-radius:20px;
+     background:var(--bg2);color:var(--tx3);border:1px solid var(--line);margin:0 5px 5px 0}
+.toast{position:fixed;bottom:78px;left:50%;transform:translateX(-50%);background:var(--card);
+       border:1px solid var(--line);padding:11px 18px;border-radius:22px;font-size:14px;
+       z-index:60;box-shadow:0 6px 22px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ LOCK ══════════════ -->
+<div id="lock">
+  <svg class="mark" viewBox="0 0 32 32"><path d="M16 5l9.5 5.5v11L16 27l-9.5-5.5v-11z"/><circle cx="16" cy="16" r="2.8"/></svg>
+  <div id="lkTitle" style="font-size:17px;color:var(--tx2)">Enter your PIN</div>
+  <div class="dots" id="dots"></div>
+  <div class="err" id="lkErr"></div>
+  <div class="pad" id="pad"></div>
+  <button class="btn qt" style="margin-top:20px;width:auto" onclick="quickExit()">Leave</button>
+</div>
+
+<!-- ══════════════ ONBOARDING ══════════════ -->
+<div id="onb" class="hide" style="position:fixed;inset:0;background:var(--bg);z-index:95;overflow-y:auto;padding:28px 22px">
+  <div style="max-width:440px;margin:0 auto">
+    <svg class="mark" viewBox="0 0 32 32" style="margin:16px auto 22px;display:block"><path d="M16 5l9.5 5.5v11L16 27l-9.5-5.5v-11z"/><circle cx="16" cy="16" r="2.8"/></svg>
+    <h1 style="text-align:center;margin-bottom:20px">Sakinah</h1>
+
+    <div id="ob1">
+      <div class="card">
+        <h3 style="margin-top:0">Before anything else</h3>
+        <p>Everything you put in here stays <b style="color:var(--tx)">on this phone</b>.</p>
+        <p>There is no account. There is no website with your name on it. Nothing is sent
+           anywhere — not to the masjid, not to your supporter, not to anyone.</p>
+        <p>If you delete this app, it is gone completely.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">You'll set a PIN</h3>
+        <p>It protects what's in here if someone picks up your phone.</p>
+        <p class="muted">Nobody can reset it — not us, not anyone. That's the same reason
+           nobody else can get in. Pick something you'll remember, but don't use your birthday.</p>
+      </div>
+      <button class="btn" onclick="ob(2)">Set my PIN</button>
+    </div>
+
+    <div id="ob2" class="hide">
+      <div class="card">
+        <h3 style="margin-top:0" id="obT">Choose a 6-digit PIN</h3>
+        <div class="dots" id="obDots" style="justify-content:center"></div>
+        <div class="err" id="obErr" style="text-align:center"></div>
+      </div>
+      <div class="pad" id="obPad" style="margin:0 auto"></div>
+    </div>
+
+    <div id="ob3" class="hide">
+      <div class="card">
+        <h3 style="margin-top:0">One more thing</h3>
+        <p>Top right of every screen there's a <b style="color:var(--tx)">Leave</b> button.
+           One tap and this is off your screen.</p>
+        <p class="muted">You can also tap anywhere three times quickly.</p>
+        <p style="margin-top:16px">Try it now, so you know where it is when you need it.</p>
+      </div>
+      <button class="btn" onclick="finishOb()">I'm ready</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ RESET FLOW ══════════════ -->
+<div id="flow" class="hide"></div>
+
+<!-- ══════════════ APP ══════════════ -->
+<div id="app" class="hide">
+  <div class="top">
+    <div class="brand">SAKINAH</div>
+    <button class="exit" onclick="quickExit()">Leave</button>
+  </div>
+  <main id="main"></main>
+  <div class="nav" id="nav"></div>
+</div>
+
+<script>
+"use strict";
+/* ══════════════════════════════════════════════════════════════
+   NO NETWORK. If you are about to add fetch() here, read
+   03-App/spec/02-privacy-and-threat-model.md first.
+   ══════════════════════════════════════════════════════════════ */
+
+const K = 'sk_v1';                 // storage key
+const ITER = 250000;               // PBKDF2 iterations
+let KEY = null;                    // AES key — memory only, never persisted
+let D = null;                      // decrypted data — memory only
+let pin = '', obPin = '', obStage = 1, lockTimer = null;
+
+/* ---------- crypto ---------- */
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+async function derive(p, salt){
+  const base = await crypto.subtle.importKey('raw', enc.encode(p), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt, iterations:ITER, hash:'SHA-256' },
+    base, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+}
+async function save(){
+  if(!KEY || !D) return;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, KEY, enc.encode(JSON.stringify(D)));
+  const blob = JSON.parse(localStorage.getItem(K));
+  blob.iv = b64(iv); blob.ct = b64(ct);
+  localStorage.setItem(K, JSON.stringify(blob));
+}
+async function unlock(p){
+  const blob = JSON.parse(localStorage.getItem(K));
+  const key = await derive(p, ub64(blob.salt));
+  const pt = await crypto.subtle.decrypt(
+    {name:'AES-GCM', iv:ub64(blob.iv)}, key, ub64(blob.ct));  // throws on wrong PIN
+  KEY = key; D = JSON.parse(dec.decode(pt));
+  return true;
+}
+async function create(p){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  KEY = await derive(p, salt);
+  D = blankData();
+  localStorage.setItem(K, JSON.stringify({ v:1, salt:b64(salt), iv:'', ct:'' }));
+  await save();
+}
+function blankData(){
+  return {
+    created: today(),
+    checkins: {},      // 'YYYY-MM-DD': {mood,energy,alone,urge,reset,note}
+    plan: {
+      triggers:['','',''], changes:['',''],
+      moment:['','',''], window:'', windowPlan:'',
+      actions:['','','','',''], duas:['','',''],
+      people:[{n:'',m:''},{n:'',m:''}], physical:[], indep:''
+    },
+    events: []         // {t, type}
+  };
+}
+
+/* ---------- dates ---------- */
+const today = () => new Date().toISOString().slice(0,10);
+function dayStr(d){ return d.toISOString().slice(0,10); }
+function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+/* ---------- quick exit ---------- */
+function quickExit(){
+  try{ KEY=null; D=null; localStorage.removeItem('sk_tmp'); }catch(e){}
+  document.body.innerHTML = '<div style="padding:40px;text-align:center;color:#93a5b5;font-family:sans-serif">…</div>';
+  location.replace('https://www.bbc.co.uk/weather');
+}
+let taps=[], TAPW=600;
+document.addEventListener('pointerdown', e => {
+  const n = Date.now(); taps = taps.filter(t => n-t < TAPW); taps.push(n);
+  if(taps.length >= 3) quickExit();
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape') quickExit(); });
+
+/* ---------- auto-lock ---------- */
+function armLock(){
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(() => { if(KEY) lockNow(); }, 60000);
+}
+function lockNow(){
+  KEY = null; D = null; pin = '';
+  document.getElementById('app').classList.add('hide');
+  document.getElementById('flow').classList.add('hide');
+  document.getElementById('lock').classList.remove('hide');
+  drawDots('dots', 0);
+  document.getElementById('lkErr').textContent = '';
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) armLock(); else clearTimeout(lockTimer);
+});
+['pointerdown','keydown'].forEach(ev =>
+  document.addEventListener(ev, () => { if(KEY) armLock(); }));
+
+/* ---------- PIN pads ---------- */
+function drawDots(id, n, len=6){
+  const el = document.getElementById(id);
+  el.innerHTML = Array.from({length:len}, (_,i) =>
+    `<div class="dot${i<n?' f':''}"></div>`).join('');
+}
+function buildPad(id, onDigit, onDel, onOk){
+  const el = document.getElementById(id); el.innerHTML='';
+  '123456789'.split('').forEach(d => add(d, () => onDigit(d)));
+  add('', null, 'fn');
+  add('0', () => onDigit('0'));
+  add('⌫', onDel, 'fn');
+  function add(t, fn, cls){
+    const b = document.createElement('button');
+    b.textContent = t; if(cls) b.className = cls;
+    if(fn) b.onclick = fn; else b.disabled = true;
+    el.appendChild(b);
+  }
+}
+
+/* ---------- lock screen ---------- */
+buildPad('pad',
+  d => { if(pin.length<12){ pin+=d; drawDots('dots', pin.length); if(pin.length>=6) tryUnlock(); } },
+  () => { pin = pin.slice(0,-1); drawDots('dots', pin.length);
+          document.getElementById('lkErr').textContent=''; });
+
+let unlocking = false;
+async function tryUnlock(){
+  if(unlocking) return; unlocking = true;
+  const err = document.getElementById('lkErr');
+  err.textContent = '';
+  try{
+    await unlock(pin);
+    pin=''; drawDots('dots',0);
+    document.getElementById('lock').classList.add('hide');
+    document.getElementById('app').classList.remove('hide');
+    go('home'); armLock();
+  }catch(e){
+    err.textContent = "That PIN didn't work";
+    pin=''; drawDots('dots',0);
+  }
+  unlocking = false;
+}
+
+/* ---------- onboarding ---------- */
+function ob(n){
+  obStage = n;
+  ['ob1','ob2','ob3'].forEach((id,i) =>
+    document.getElementById(id).classList.toggle('hide', i !== n-1));
+  if(n===2){ obPin=''; drawDots('obDots',0);
+    document.getElementById('obT').textContent = 'Choose a 6-digit PIN'; }
+}
+let confirmPin = null;
+buildPad('obPad',
+  d => {
+    if(obPin.length<12){ obPin+=d; drawDots('obDots', obPin.length);
+      if(obPin.length>=6) setTimeout(obNext, 120); }
+  },
+  () => { obPin = obPin.slice(0,-1); drawDots('obDots', obPin.length);
+          document.getElementById('obErr').textContent=''; });
+
+async function obNext(){
+  const err = document.getElementById('obErr');
+  if(confirmPin === null){
+    confirmPin = obPin; obPin=''; drawDots('obDots',0); err.textContent='';
+    document.getElementById('obT').textContent = 'Enter it again';
+  } else if(confirmPin === obPin){
+    await create(obPin);
+    confirmPin = null; obPin=''; ob(3);
+  } else {
+    err.textContent = "Those didn't match — start again";
+    confirmPin = null; obPin=''; drawDots('obDots',0);
+    document.getElementById('obT').textContent = 'Choose a 6-digit PIN';
+  }
+}
+function finishOb(){
+  document.getElementById('onb').classList.add('hide');
+  document.getElementById('app').classList.remove('hide');
+  go('home'); armLock();
+}
+
+/* ══════════════ VIEWS ══════════════ */
+let view = 'home';
+const NAVS = [
+  ['home','Home','M3 10.5L12 3l9 7.5V21H3z'],
+  ['check','Reflection','M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11'],
+  ['pat','Patterns','M3 3v18h18M7 15l4-5 4 3 5-7'],
+  ['plan','My plan','M9 3h6v3H9zM5 6h14v15H5zM9 12h6M9 16h6'],
+  ['read','Read','M4 5a2 2 0 012-2h13v18H6a2 2 0 01-2-2zM9 8h7M9 12h7']
+];
+function go(v){
+  view = v;
+  document.getElementById('nav').innerHTML = NAVS.map(([id,lb,d]) =>
+    `<button class="${id===v?'on':''}" onclick="go('${id}')">
+       <svg viewBox="0 0 24 24"><path d="${d}"/></svg>${lb}</button>`).join('');
+  document.getElementById('main').innerHTML = ({
+    home:vHome, check:vCheck, pat:vPat, plan:vPlan, read:vRead, set:vSet
+  })[v]();
+  window.scrollTo(0,0);
+  if(v==='check') paintCheck();
+}
+
+/* ---------- HOME ---------- */
+function vHome(){
+  const t = today(), done = !!D.checkins[t];
+  const n = Object.keys(D.checkins).length;
+  const wk = [];
+  for(let i=6;i>=0;i--){
+    const d = dayStr(addDays(new Date(), -i));
+    const c = D.checkins[d];
+    wk.push({ lbl: DOW[new Date(d).getDay()][0],
+              cls: !c ? '' : (c.reset ? 'l1 rs' : ['l0','l0','l1','l2','l3'][c.urge] || 'l1') });
+  }
+  const hour = new Date().getHours();
+  const greet = hour<5?'Assalamu alaikum':hour<12?'Assalamu alaikum':hour<18?'Assalamu alaikum':'Assalamu alaikum';
+  return `
+    <h1>${greet}</h1>
+    <p class="muted">${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</p>
+
+    <button class="btn" style="padding:26px;font-size:19px;margin-top:20px"
+            onclick="startFlow()">I need a moment</button>
+
+    ${done
+      ? `<div class="card" style="text-align:center;color:var(--tx3);font-size:14px">
+           Tonight's reflection is done. <button class="btn qt" style="display:inline;width:auto;padding:0 6px" onclick="go('check')">Change it</button>
+         </div>`
+      : `<button class="btn sec" onclick="go('check')">Tonight's reflection →</button>`}
+
+    <h2>Your week</h2>
+    <div class="wk">${wk.map(w =>
+      `<div><div class="d cell ${w.cls}"></div><div class="lbl">${w.lbl}</div></div>`).join('')}</div>
+
+    <div class="card" style="margin-top:18px;text-align:center">
+      <div style="font-size:30px;font-weight:600;font-variant-numeric:tabular-nums">${n}</div>
+      <div class="muted">${n===1?'day':'days'} recorded</div>
+    </div>
+
+    <button class="btn qt" style="margin-top:16px" onclick="go('set')">Settings</button>`;
+}
+
+/* ---------- RESET FLOW ---------- */
+let fs = 0, tInt = null;
+function startFlow(){
+  fs = 0; clearInterval(tInt);
+  document.getElementById('flow').classList.remove('hide');
+  paintFlow();
+}
+function endFlow(){
+  clearInterval(tInt);
+  document.getElementById('flow').classList.add('hide');
+  go(view);
+}
+function fNext(){ fs++; paintFlow(); }
+
+function paintFlow(){
+  const p = D.plan, f = document.getElementById('flow');
+  const wrap = (inner, btns) =>
+    `<div style="display:flex;justify-content:flex-end">
+       <button class="exit" onclick="quickExit()">Leave</button></div>
+     <div class="step">${inner}</div>
+     <div class="flowbtns">${btns}</div>`;
+
+  if(fs === 0){
+    f.innerHTML = wrap(
+      `<div class="breathe">breathe</div>
+       <div class="sub">In through your nose. Slowly out.<br>Just for thirty seconds.</div>`,
+      `<button class="btn" onclick="fNext()">Next</button>
+       <button class="btn qt" onclick="endFlow()">Close</button>`);
+  }
+  else if(fs === 1){
+    f.innerHTML = wrap(
+      `<div class="big">Stand up.<br>Leave the room.</div>
+       <div class="sub">Right now. Take the phone with you if you want —
+         just don't stay where you are.</div>`,
+      `<button class="btn" onclick="fNext()">Done</button>
+       <button class="btn qt" onclick="endFlow()">Close</button>`);
+  }
+  else if(fs === 2){
+    f.innerHTML = wrap(
+      `<div class="big">Cold water.<br>Or wuḍū'.</div>
+       <div class="sub">On your face and your wrists. It genuinely changes something —
+         it isn't just something to do.</div>`,
+      `<button class="btn" onclick="startTimer()">Next</button>
+       <button class="btn qt" onclick="endFlow()">Close</button>`);
+  }
+  else if(fs === 3){
+    f.innerHTML = wrap(
+      `<div class="timer" id="tmr">10:00</div>
+       <div class="big" style="font-size:21px">You're not saying never.<br>
+         You're saying not for ten minutes.</div>
+       <div class="sub">It will peak, and it will pass. You don't have to make it stop.
+         You have to not move.</div>`,
+      `<button class="btn sec" onclick="fNext()">Show my list</button>
+       <button class="btn qt" onclick="endFlow()">I'm alright now</button>`);
+  }
+  else if(fs === 4){
+    const acts = p.actions.filter(Boolean), duas = p.duas.filter(Boolean),
+          ppl = p.people.filter(x => x.n);
+    f.innerHTML = wrap(
+      `<div class="big" style="font-size:22px">Your list</div>
+       <div class="list">
+         ${acts.length ? acts.map(a=>`<div class="it">${esc(a)}</div>`).join('')
+           : `<div class="it muted">You haven't filled this in yet.<br>
+                Stand up · walk out · cold water · wuḍū' · two rak'ah</div>`}
+         ${duas.length ? `<div style="margin:16px 0 6px;color:var(--tx3);font-size:13px">DUA</div>`
+           + duas.map(d=>`<div class="it">${esc(d)}</div>`).join('') : ''}
+         ${ppl.length ? `<div style="margin:16px 0 6px;color:var(--tx3);font-size:13px">
+              MESSAGE SOMEONE — you don't have to explain</div>`
+           + ppl.map(x=>`<div class="it"><b>${esc(x.n)}</b>
+                ${x.m?`<div class="muted" style="margin-top:3px">"${esc(x.m)}"</div>`:''}</div>`).join('')
+           : ''}
+       </div>`,
+      `<button class="btn" onclick="fs=5;paintFlow()">Continue</button>
+       <button class="btn qt" onclick="endFlow()">Close</button>`);
+  }
+  else if(fs === 5){
+    f.innerHTML = wrap(
+      `<div class="big" style="font-size:23px">How did that go?</div>`,
+      `<button class="btn" onclick="flowEnd('passed')">It passed</button>
+       <button class="btn sec" onclick="flowEnd('hard')">It was hard, but it passed</button>
+       <button class="btn sec" onclick="flowEnd('reset')">It happened anyway</button>`);
+  }
+  else if(fs === 6){
+    f.innerHTML = wrap(
+      `<div class="big" style="font-size:23px">Thank you for being<br>honest with yourself.</div>
+       <div class="sub" style="max-width:330px">
+         Wuḍū'. Two rak'ah if you can.<br><br>
+         Istighfār — say it once and mean it. Then stop.<br>He heard you the first time.
+       </div>
+       <div style="width:100%;max-width:340px;margin-top:8px">
+         <div class="muted" style="margin-bottom:8px">One line — what came just before?</div>
+         <div class="opts" style="flex-wrap:wrap">
+           ${['tired','stressed','alone','bored','angry','bad day','not sure']
+             .map(t=>`<button style="flex:0 0 auto;padding:9px 13px" onclick="tagIt(this,'${t}')">${t}</button>`).join('')}
+         </div>
+         <div class="muted" style="margin-top:12px;font-size:13px">That line is the useful part.</div>
+       </div>`,
+      `<button class="btn" onclick="closeReset()">Sleep. Tomorrow's a normal day.</button>`);
+  }
+  else if(fs === 7){
+    f.innerHTML = wrap(
+      `<div class="big">Well done.</div>
+       <div class="sub">That was the hard bit, and you did it.<br>
+         Get some sleep if you can.</div>`,
+      `<button class="btn" onclick="endFlow()">Close</button>`);
+  }
+}
+let resetTag = '';
+function tagIt(el, t){
+  resetTag = t;
+  el.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+}
+function startTimer(){
+  fs = 3; paintFlow();
+  let s = 600;
+  tInt = setInterval(() => {
+    s--;
+    const el = document.getElementById('tmr');
+    if(!el){ clearInterval(tInt); return; }
+    el.textContent = Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+    if(s <= 0){ clearInterval(tInt); el.textContent = 'Done'; }
+  }, 1000);
+}
+async function flowEnd(kind){
+  clearInterval(tInt);
+  D.events.push({ t: Date.now(), type: kind });
+  if(kind === 'reset'){
+    const t = today();
+    D.checkins[t] = Object.assign({mood:2,energy:2,alone:3,urge:3}, D.checkins[t]||{}, {reset:true});
+    await save(); fs = 6; paintFlow();
+  } else {
+    await save(); fs = 7; paintFlow();
+  }
+}
+async function closeReset(){
+  if(resetTag){
+    const t = today();
+    D.checkins[t].note = ((D.checkins[t].note||'') + ' ' + resetTag).trim();
+    resetTag = '';
+    await save();
+  }
+  endFlow();
+}
+
+/* ---------- CHECK-IN ---------- */
+let cur = {};
+function vCheck(){
+  const t = today();
+  cur = Object.assign({mood:null,energy:null,alone:null,urge:null,reset:false,note:''},
+                      D.checkins[t] || {});
+  const q = (key, lb, opts, cls='') => `
+    <div class="q"><div class="lb">${lb}</div>
+      <div class="opts ${cls}" data-k="${key}">
+        ${opts.map((o,i)=>`<button onclick="pick('${key}',${i},this)">${o}</button>`).join('')}
+      </div></div>`;
+  return `
+    <h1>Tonight's reflection</h1>
+    <p class="muted">Sixty seconds. This is your muḥāsabah — taking account of the day
+       before the day takes account of you.</p>
+    <div style="margin-top:22px">
+      ${q('mood','How was today?',['😞','🙁','😐','🙂','😊'],'f')}
+      ${q('energy','Energy',['1','2','3','4','5'])}
+      ${q('alone','How much were you on your own?',['Hardly','A bit','Some','A lot','All of it'])}
+      ${q('urge','Any strong urges?',['None','A little','Some','Strong','Very strong'])}
+      <div class="q"><div class="lb">Anything happen today?</div>
+        <div class="opts" data-k="reset">
+          <button onclick="pickR(false,this)">No</button>
+          <button onclick="pickR(true,this)">Yes</button>
+        </div>
+        <div class="muted" style="margin-top:6px">No score, no streak. It's just information.</div>
+      </div>
+      <label>One line, if you want to (optional)</label>
+      <textarea id="note" placeholder="What was going on today?"
+                oninput="cur.note=this.value"></textarea>
+      <button class="btn" onclick="saveCheck()">Record</button>
+    </div>`;
+}
+function paintCheck(){
+  ['mood','energy','alone','urge'].forEach(k => {
+    if(cur[k] === null || cur[k] === undefined) return;
+    const bs = document.querySelectorAll(`[data-k=${k}] button`);
+    if(bs[cur[k]]) bs[cur[k]].classList.add('on');
+  });
+  const rb = document.querySelectorAll('[data-k=reset] button');
+  if(rb.length) rb[cur.reset ? 1 : 0].classList.add('on');
+  const n = document.getElementById('note'); if(n) n.value = cur.note || '';
+}
+function pick(k, i, el){
+  cur[k] = i;
+  el.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+}
+function pickR(v, el){
+  cur.reset = v;
+  el.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+}
+async function saveCheck(){
+  D.checkins[today()] = Object.assign({}, cur);
+  await save();
+  toast('Recorded. That\'s your muḥāsabah for today.');
+  setTimeout(() => go('home'), 900);
+}
+
+/* ---------- PATTERNS ---------- */
+function vPat(){
+  const days = [];
+  for(let i=90;i>=0;i--){
+    const d = dayStr(addDays(new Date(), -i));
+    days.push({ d, c: D.checkins[d] });
+  }
+  const cells = days.map(x => {
+    if(!x.c) return `<div class="cell" title="${x.d}"></div>`;
+    const lv = ['l0','l0','l1','l2','l3'][x.c.urge] || 'l0';
+    return `<div class="cell ${lv}${x.c.reset?' rs':''}" title="${x.d}"></div>`;
+  }).join('');
+
+  const cs = Object.entries(D.checkins);
+  const n = cs.length;
+  const resets = cs.filter(([,c]) => c.reset);
+
+  // day of week
+  const dow = Array(7).fill(0), dowN = Array(7).fill(0);
+  cs.forEach(([d,c]) => { const i = new Date(d).getDay(); dowN[i]++; if(c.reset) dow[i]++; });
+  const mx = Math.max(1, ...dow);
+
+  // longest gap between resets
+  let gap = 0;
+  if(resets.length){
+    const last = resets.map(([d]) => d).sort().pop();
+    gap = Math.round((new Date(today()) - new Date(last)) / 864e5);
+  } else if(n) {
+    gap = Math.round((new Date(today()) - new Date(cs.map(([d])=>d).sort()[0])) / 864e5);
+  }
+
+  // sleep/energy correlation, phrased gently
+  let insight = '';
+  const lowE = cs.filter(([,c]) => c.energy <= 1), hiE = cs.filter(([,c]) => c.energy >= 3);
+  if(lowE.length >= 3 && hiE.length >= 3){
+    const a = lowE.filter(([,c]) => c.urge >= 3).length / lowE.length;
+    const b = hiE.filter(([,c]) => c.urge >= 3).length / hiE.length;
+    if(a > b + 0.15) insight = 'On low-energy days, urges tend to be higher for you.';
+    else if(b > a + 0.15) insight = 'Your harder days don\'t line up with low energy.';
+  }
+  const alone = cs.filter(([,c]) => c.alone >= 3);
+  if(!insight && alone.length >= 4){
+    const a = alone.filter(([,c]) => c.urge >= 3).length / alone.length;
+    const rest = cs.filter(([,c]) => c.alone < 3);
+    const b = rest.length ? rest.filter(([,c]) => c.urge >= 3).length / rest.length : 0;
+    if(a > b + 0.15) insight = 'Days you spent mostly alone tend to be the harder ones.';
+  }
+
+  return `
+    <h1>Patterns</h1>
+    <p class="muted">This is yours. Nobody else sees it. It isn't a score —
+       it's the shape of your weeks.</p>
+
+    <h2>Last 90 days</h2>
+    <div class="grid">${cells}</div>
+    <div class="lg">
+      <span>lighter</span>
+      <div class="cell l0"></div><div class="cell l1"></div>
+      <div class="cell l2"></div><div class="cell l3"></div>
+      <span>heavier</span>
+      <span style="margin-left:auto"><span class="cell rs" style="display:inline-block"></span> reset</span>
+    </div>
+
+    ${n < 7 ? `<div class="card" style="margin-top:18px">
+      <p style="margin:0" class="muted">Keep going — after a couple of weeks the pattern
+      starts to show up on its own. That's usually the moment something clicks.</p></div>` : ''}
+
+    <h2>By day of week</h2>
+    <div class="bars">
+      ${DOW.map((d,i)=>`
+        <div class="bar"><div class="n">${d}</div>
+          <div class="t"><div class="f" style="width:${dow[i]/mx*100}%"></div></div>
+          <div class="n" style="text-align:right">${dow[i]||''}</div></div>`).join('')}
+    </div>
+
+    ${insight ? `<div class="card" style="margin-top:16px;border-color:var(--ac)">
+       <p style="margin:0;color:var(--tx)">${insight}</p>
+       <p class="muted" style="margin:8px 0 0">Worth mentioning next time you meet your supporter.</p>
+      </div>` : ''}
+
+    <h2>Numbers</h2>
+    <div class="card">
+      <div class="stat"><span>Days recorded</span><b>${n}</b></div>
+      <div class="stat"><span>Days since last reset</span><b>${gap}</b></div>
+      <div class="stat"><span>Resets recorded</span><b>${resets.length}</b></div>
+      <div class="stat"><span>Recording since</span><b>${D.created}</b></div>
+    </div>
+    <p class="muted" style="margin-top:14px">
+      Recovery isn't a straight line. Getting back on track faster is progress,
+      even when the count hasn't moved.</p>`;
+}
+
+/* ---------- PLAN ---------- */
+function vPlan(){
+  const p = D.plan;
+  const ti = (path, ph) =>
+    `<input type="text" value="${esc(get(p,path)||'')}" placeholder="${ph}"
+      oninput="setP('${path}', this.value)">`;
+  return `
+    <h1>My plan</h1>
+    <p class="muted">Your words, from your sessions. Edit any of it, any time.</p>
+
+    <h2>My triggers</h2>
+    <div class="card">${[0,1,2].map(i => ti(`triggers.${i}`, `Trigger ${i+1}`)).join('')}</div>
+
+    <h2>My two changes</h2>
+    <div class="card">
+      ${[0,1].map(i => ti(`changes.${i}`, `Change ${i+1}`)).join('')}
+      <p class="muted" style="margin:4px 0 0">Two. Not ten. Ten changes is just ten new
+        things to feel bad about.</p>
+    </div>
+
+    <h2>My risk window</h2>
+    <div class="card">
+      ${ti('window','e.g. after Isha until I sleep')}
+      <label>What I do instead, in that window</label>
+      <textarea oninput="setP('windowPlan', this.value)"
+        placeholder="Monday and Wednesday: Isha at the masjid, stay for tea, walk back with…">${esc(p.windowPlan||'')}</textarea>
+    </div>
+
+    <h2>In the moment</h2>
+    <div class="card">${[0,1,2].map(i => ti(`moment.${i}`, `When the urge hits, I…`)).join('')}</div>
+
+    <h2>My reset card</h2>
+    <div class="card">
+      <label>Five things I can physically do right now</label>
+      ${[0,1,2,3,4].map(i => ti(`actions.${i}`, `${i+1}.`)).join('')}
+      <label>Three duas I know by heart</label>
+      ${[0,1,2].map(i => ti(`duas.${i}`, `${i+1}.`)).join('')}
+      <label>Two people I could message at 1am</label>
+      ${[0,1].map(i => `
+        <input type="text" value="${esc(p.people[i].n||'')}" placeholder="Name"
+               oninput="setPeople(${i},'n',this.value)">
+        <input type="text" value="${esc(p.people[i].m||'')}" placeholder="What I'd send — &quot;You up?&quot; is enough"
+               oninput="setPeople(${i},'m',this.value)">`).join('')}
+    </div>
+
+    <h2>After the programme</h2>
+    <div class="card">
+      <label>What I keep doing on my own</label>
+      <textarea oninput="setP('indep', this.value)">${esc(p.indep||'')}</textarea>
+      <p class="muted" style="margin:0">At some point you'll have a bad week. Not might — will.
+        Write down now what you'll do that week.</p>
+    </div>`;
+}
+function get(o, path){ return path.split('.').reduce((a,k)=>a?.[k], o); }
+let saveT = null;
+function setP(path, v){
+  const ks = path.split('.'); let o = D.plan;
+  for(let i=0;i<ks.length-1;i++) o = o[ks[i]];
+  o[ks[ks.length-1]] = v;
+  clearTimeout(saveT); saveT = setTimeout(save, 400);
+}
+function setPeople(i, k, v){
+  D.plan.people[i][k] = v;
+  clearTimeout(saveT); saveT = setTimeout(save, 400);
+}
+
+/* ---------- READ ---------- */
+function acc(title, body){
+  return `<div class="acc"><button onclick="this.parentNode.classList.toggle('o')">
+    <span>${title}</span><span class="chev">›</span></button><div class="bd">${body}</div></div>`;
+}
+function vRead(){
+  return `
+    <h1>Read</h1>
+    <p class="muted">Everything here works without signal.</p>
+
+    <div class="card crisis" style="margin-top:16px">
+      <h3 style="margin:0 0 8px">If tonight is bad</h3>
+      <div class="num"><span>Samaritans · free, 24 hours</span><a href="tel:116123">116 123</a></div>
+      <div class="num"><span>Text SHOUT</span><a href="sms:85258&body=SHOUT">85258</a></div>
+      <div class="num"><span>Papyrus · under 35</span><a href="tel:08000684141">0800 068 4141</a></div>
+      <div class="num"><span>NHS crisis</span><a href="tel:111">111 → option 2</a></div>
+      <div class="num"><span>Emergency</span><a href="tel:999">999</a></div>
+      <p class="muted" style="margin:12px 0 0">If you're thinking about ending your life,
+        ring 116 123 now. It's free, it's 24 hours, and you don't have to say who you are.</p>
+    </div>
+
+    <h2>When it's hard</h2>
+    ${acc('What to do on a bad night', `
+      <p><b style="color:var(--tx)">Stand up. Leave the room.</b> Everything else is easier
+        once you're not where you were.</p>
+      <p>Cold water. Or wuḍū'.</p>
+      <p><b style="color:var(--tx)">Ten minutes.</b> You're not saying never. An urge builds,
+        peaks and drops if you don't feed it — usually inside twenty minutes.
+        You don't have to make the feeling go away. You have to not move.</p>
+      <p>That waiting is ṣabr. It isn't you failing to want it less. It's you doing the thing.</p>`)}
+    ${acc('If it happened anyway', `
+      <p><b style="color:var(--tx)">Stop · Move · Wuḍū' · Istighfār once · One line · Sleep</b></p>
+      <p>Say istighfār once and mean it — then stop saying it. He heard you the first time.</p>
+      <p>Write one line: what came just before? Tired, stressed, alone, bored, a bad day.
+        That line is the useful part.</p>
+      <p style="color:var(--tx)">The slip costs one evening. The shame costs a fortnight.
+        Don't pay twice.</p>`)}
+    ${acc('"I\'ve repented too many times"', `
+      <p>There's a hadith where a man sins, and repents. Then sins again, and repents again.
+        And again. Each time Allah forgives him — and finally says:
+        <i style="color:var(--tx)">"Do as you wish, for I have forgiven you."</i></p>
+      <p>The scholars explain what that means: as long as you keep coming back.</p>
+      <p style="color:var(--tx)">You haven't used up your chances. The coming back
+        <i>is</i> the thing He asked for.</p>
+      <p class="muted">"Say: O My servants who have transgressed against themselves, do not
+        despair of the mercy of Allah." — az-Zumar 39:53</p>`)}
+    ${acc('"I feel like a hypocrite"', `
+      <p>You pray, and you still do this, and you've decided that makes you a fraud.</p>
+      <p>Allah swears an oath — an oath — <b style="color:var(--tx)">by the self-reproaching
+        soul</b>. <i>An-nafs al-lawwāmah.</i> (al-Qiyāmah 75:2)</p>
+      <p>That's the part of you that hates this and keeps getting back up. The pain you've
+        been reading as proof you're corrupt is, in the Qur'an, proof you're alive.</p>
+      <p style="color:var(--tx)">Someone with no iman doesn't feel what you feel.
+        They just do it and go to sleep.</p>`)}
+
+    <h2>Evening remembrance</h2>
+    ${acc('Adhkār al-masā\' · five minutes', `
+      <p class="muted">Between Maghrib and Isha — the window that's hardest for most people.
+        Five minutes, at a fixed time.</p>
+      <div class="ar">أَعُوذُ بِكَلِمَاتِ اللهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ</div>
+      <div class="tl">A'ūdhu bi-kalimāti-llāhi t-tāmmāti min sharri mā khalaq</div>
+      <div class="tr">I seek refuge in the perfect words of Allah from the evil of what He
+        has created. <span class="tag">3×</span></div>
+      <div class="ar">حَسْبِيَ اللهُ لَا إِلَٰهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ</div>
+      <div class="tl">Ḥasbiya-llāhu lā ilāha illā huwa, 'alayhi tawakkaltu</div>
+      <div class="tr">Allah is sufficient for me; there is no god but Him; upon Him I rely.
+        <span class="tag">7×</span></div>
+      <div class="ar">سُبْحَانَ اللهِ وَبِحَمْدِهِ</div>
+      <div class="tl">Subḥāna-llāhi wa bi-ḥamdih</div>
+      <div class="tr">Glory be to Allah, and praise be to Him. <span class="tag">100×</span></div>
+      <div class="ar">أَسْتَغْفِرُ اللهَ وَأَتُوبُ إِلَيْهِ</div>
+      <div class="tl">Astaghfiru-llāha wa atūbu ilayh</div>
+      <div class="tr">I seek Allah's forgiveness and turn to Him. <span class="tag">as you like</span></div>
+      <p class="muted">⚠️ To be checked and approved by the Imam before this goes live.</p>`)}
+
+    <h2>The twelve weeks</h2>
+    ${acc('What happens when', `
+      <p><b style="color:var(--tx)">Weeks 1–3 · Reduce triggers.</b> We mostly listen.
+        You map a normal day and find your own high-risk windows. Then you pick two small
+        changes. Only two.</p>
+      <p><b style="color:var(--tx)">Weeks 4–6 · Build new habits.</b> Specific replacements.
+        Sleep. Handling stress without needing to escape it. One spiritual anchor,
+        small enough that you'll keep it.</p>
+      <p><b style="color:var(--tx)">Weeks 7–9 · Accountability.</b> Your reset card.
+        And whether you want anyone walking alongside you — "nobody" is a real answer.</p>
+      <p><b style="color:var(--tx)">Weeks 10–12 · Give back.</b> The part that surprises
+        people. Doing something for someone else turns out to be one of the strongest
+        protections there is.</p>`)}
+    ${acc('Recovery isn\'t a straight line', `
+      <p style="color:var(--tx)">Awareness → Reduction → Control → Stability</p>
+      <p>Nobody goes up that without dropping back. When it happens it means a trigger wasn't
+        handled, or a support was missing, or a system needs changing.</p>
+      <p style="color:var(--tx)">It doesn't mean you failed. It means the plan needs a change.</p>
+      <p>And watch for this one: if you used to lose two weeks after a slip and now you lose
+        one evening, that's an enormous improvement — even if the count looks the same.</p>`)}
+    ${acc('Things people say here, and what\'s true', `
+      <p><i>"I'm a hypocrite."</i> → You're at <i>lawwāmah</i>. Allah swears by it.</p>
+      <p><i>"Allah must be sick of me."</i> → 39:53.</p>
+      <p><i>"I've already ruined today."</i> → One slip is one slip. Six more is a decision.</p>
+      <p><i>"I'll stop when I get married."</i> → It doesn't work like that, and it isn't
+        fair to put that on someone else.</p>
+      <p><i>"Nobody else here is like me."</i> → You've sat in a room with people who are.</p>
+      <p><i>"I've tried everything."</i> → You've tried willpower, many times.
+        That's one thing, not everything.</p>
+      <p><i>"I'm too far gone."</i> → You came. People who are too far gone don't come.</p>`)}`;
+}
+
+/* ---------- SETTINGS ---------- */
+function vSet(){
+  return `
+    <h1>Settings</h1>
+
+    <h2>Your data</h2>
+    <div class="card">
+      <p style="margin:0 0 4px;color:var(--tx)">Everything is on this phone.</p>
+      <p class="muted" style="margin:0">There's no account and no server. Nothing is sent
+        anywhere. The masjid can't see it, your supporter can't see it, and there is no
+        website with your name on it.</p>
+    </div>
+    <button class="btn sec" onclick="exportData()">Export a copy</button>
+    <p class="muted" style="margin:-4px 0 18px">Saves a plain text file you control.
+      Anyone who opens that file can read it — keep it somewhere safe, or delete it after.</p>
+
+    <h2>PIN</h2>
+    <button class="btn sec" onclick="changePin()">Change my PIN</button>
+    <p class="muted" style="margin:-4px 0 18px">Nobody can reset it for you.
+      That's the same reason nobody else can get in.</p>
+
+    <h2>Reminders</h2>
+    <div class="card">
+      <p class="muted" style="margin:0">Reminders only ever say "Sakinah". They never say
+        anything about what this is.</p>
+      <p class="muted" style="margin:8px 0 0">(Prototype — not wired up yet.)</p>
+    </div>
+
+    <h2>Delete</h2>
+    <button class="btn dgr" onclick="wipe()">Delete everything</button>
+    <p class="muted" style="margin:-4px 0 24px">Permanent. There's no backup, and no way
+      to undo it.</p>
+
+    <button class="btn qt" onclick="lockNow()">Lock now</button>`;
+}
+function exportData(){
+  const lines = ['SAKINAH — your data', 'Exported ' + new Date().toLocaleString('en-GB'), ''];
+  lines.push('— PLAN —');
+  const p = D.plan;
+  lines.push('Triggers: ' + p.triggers.filter(Boolean).join(' | '));
+  lines.push('Changes: ' + p.changes.filter(Boolean).join(' | '));
+  lines.push('Risk window: ' + (p.window||''));
+  lines.push('In that window: ' + (p.windowPlan||''));
+  lines.push('In the moment: ' + p.moment.filter(Boolean).join(' | '));
+  lines.push('Reset actions: ' + p.actions.filter(Boolean).join(' | '));
+  lines.push('Duas: ' + p.duas.filter(Boolean).join(' | '));
+  lines.push('People: ' + p.people.filter(x=>x.n).map(x=>x.n).join(' | '));
+  lines.push('', '— DAILY —', 'date, mood, energy, alone, urge, reset, note');
+  Object.entries(D.checkins).sort().forEach(([d,c]) =>
+    lines.push([d, c.mood, c.energy, c.alone, c.urge, c.reset?'yes':'no',
+                (c.note||'').replace(/[\r\n,]/g,' ')].join(', ')));
+  const blob = new Blob([lines.join('\n')], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sakinah-' + today() + '.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Exported');
+}
+async function changePin(){
+  const a = prompt('New PIN (6 digits or more, numbers only)');
+  if(!a) return;
+  if(!/^\d{6,12}$/.test(a)){ toast('Needs to be 6–12 digits'); return; }
+  const b = prompt('Enter it again');
+  if(a !== b){ toast("Those didn't match"); return; }
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  KEY = await derive(a, salt);
+  localStorage.setItem(K, JSON.stringify({v:1, salt:b64(salt), iv:'', ct:''}));
+  await save();
+  toast('PIN changed');
+}
+function wipe(){
+  if(!confirm('Delete everything on this phone? This cannot be undone.')) return;
+  if(!confirm('Really? Your plan, your reset card and all your daily records will be gone.')) return;
+  localStorage.removeItem(K);
+  KEY = null; D = null;
+  location.reload();
+}
+
+/* ---------- utils ---------- */
+function esc(s){ return String(s??'').replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(m){
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = m;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2200);
+}
+
+/* ---------- boot ---------- */
+(function boot(){
+  const has = !!localStorage.getItem(K);
+  drawDots('dots', 0); drawDots('obDots', 0);
+  if(has){
+    document.getElementById('lock').classList.remove('hide');
+  } else {
+    document.getElementById('lock').classList.add('hide');
+    document.getElementById('onb').classList.remove('hide');
+  }
+})();
+</script>
+</body>
+</html>

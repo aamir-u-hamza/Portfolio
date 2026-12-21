@@ -1,0 +1,14 @@
+const {chromium,devices}=require(process.argv[2]+"/node_modules/playwright");
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({...devices["iPhone 13"],colorScheme:"dark"});const p=await ctx.newPage();
+ const errs=[];p.on("pageerror",e=>errs.push(e.message));const out=process.argv[4];
+ await p.goto("file://"+process.argv[3]);await p.waitForTimeout(2500);
+ await p.evaluate(()=>{CRMSTATE="ready";CANW=true;ADMIN=true;window.R=ALL.find(r=>r.inc>1e6);CRM[R.id]={opps:[{id:"o1",name:"Ramadan appeal",amt:10000,conf:5,status:"Submitted",date:"2027-02-01",camp:"Girls' Community Centre Appeal"}]};openDrawer(R,"profile")});await p.waitForTimeout(300);
+ await p.screenshot({path:out+"/drawer.png"});
+ console.log(JSON.stringify(await p.evaluate(()=>{const t=document.querySelector(".dtabs").getBoundingClientRect();return{tabsH:t.height,tabsW:t.width}})));
+ await p.evaluate(()=>openDrawer(R,"opps"));await p.waitForTimeout(300);await p.screenshot({path:out+"/drawer-opps.png"});
+ await p.evaluate(()=>{document.getElementById("drawer").hidden=true});
+ await p.screenshot({path:out+"/home.png"});
+ await p.click("#filtToggle");await p.waitForTimeout(200);await p.screenshot({path:out+"/filters.png"});
+ await p.evaluate(()=>{location.hash="fundraising"});await p.waitForTimeout(400);await p.screenshot({path:out+"/fund.png"});
+ console.log("overflow:",await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1));
+ console.log("errors",errs);await b.close()})();

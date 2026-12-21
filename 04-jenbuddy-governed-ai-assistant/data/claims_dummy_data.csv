@@ -1,0 +1,11 @@
+ClaimID,PolicyHolder,PolicyNumber,ClaimType,IncidentDate,Description,ClaimedAmount,Status
+CLM-001,James Thornton,PN-7821,Motor,2026-06-02,Vehicle stolen from residential street overnight. No signs of forced entry to property. Police report reference: GT-2026-4412.,12500,Pending
+CLM-002,Sarah Okafor,PN-3345,Home,2026-05-28,Kitchen fire caused by unattended cooking. Damage to cabinets and appliances. Fire brigade attended.,8750,Pending
+CLM-003,Mohammed Al-Rashid,PN-9901,Motor,2026-06-01,Rear-end collision on motorway. Third party vehicle hit insured from behind at approximately 40mph. Whiplash reported.,3200,Pending
+CLM-004,Linda Patel,PN-1102,Travel,2026-05-15,Holiday to Tenerife cancelled due to airline insolvency. Requesting full refund of flights and accommodation totalling claim amount.,4100,Pending
+CLM-005,Derek Hutchinson,PN-5567,Home,2026-06-03,Claim for storm damage to roof tiles during recent high winds. Three tiles dislodged causing minor water ingress to loft.,1850,Pending
+CLM-006,Yusuf Adebayo,PN-8834,Motor,2026-05-30,Windscreen cracked by stone on dual carriageway. No other damage. Requesting full windscreen replacement.,650,Pending
+CLM-007,Caroline Webb,PN-2290,Commercial,2026-05-20,Break-in at retail premises. Laptop computers and stock stolen. Security camera footage available. Police report filed.,22000,Pending
+CLM-008,Ryan Chambers,PN-4456,Travel,2026-06-01,Medical expenses incurred abroad after gastroenteritis requiring hospitalisation for two nights in Malaga.,3900,Pending
+CLM-009,Fatima Nwosu,PN-7713,Home,2026-05-25,Burst pipe in bathroom caused flooding to ground floor. Flooring and two rooms of furniture damaged.,11400,Pending
+CLM-010,Thomas Blythe,PN-0023,Motor,2026-05-18,Claiming for vehicle damage sustained in supermarket car park. No third party details left. No witnesses. Damage inconsistent with stated impact direction.,2300,Pending

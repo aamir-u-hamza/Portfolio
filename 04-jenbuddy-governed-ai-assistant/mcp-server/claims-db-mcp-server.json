@@ -1,0 +1,137 @@
+{
+  "name": "Jensten Claims DB + Usage Log — MCP Server (Demo)",
+  "description": "Read-only MCP server (n8n MCP Server Trigger) exposing synthetic claims and usage-log tools to Copilot Studio.",
+  "nodes": [
+    {
+      "id": "mcp-trigger-1",
+      "name": "MCP Server Trigger",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2,
+      "position": [
+        560,
+        280
+      ],
+      "parameters": {
+        "path": "REPLACE_WITH_RANDOM_PATH",
+        "authentication": "none"
+      }
+    },
+    {
+      "id": "tool-lookup-1",
+      "name": "lookup_claim",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        540
+      ],
+      "parameters": {
+        "name": "lookup_claim",
+        "description": "Look up insurance claims in the Jensten claims database. Input: a claim ID (e.g. CLM-003), policy number (e.g. PN-9901), policyholder name (e.g. Sarah Okafor), or claim type (Motor, Home, Travel, Commercial). Returns full claim details including current AND historical claims matching the search.",
+        "language": "javaScript",
+        "jsCode": "const claims = [\n  { ClaimID: 'CLM-001', PolicyHolder: 'James Thornton', PolicyNumber: 'PN-7821', ClaimType: 'Motor', IncidentDate: '2026-06-02', Description: 'Vehicle stolen from residential street overnight. No signs of forced entry to property. Police report reference: GT-2026-4412.', ClaimedAmount: 12500, Status: 'Pending' },\n  { ClaimID: 'CLM-002', PolicyHolder: 'Sarah Okafor', PolicyNumber: 'PN-3345', ClaimType: 'Home', IncidentDate: '2026-05-28', Description: 'Kitchen fire caused by unattended cooking. Damage to cabinets and appliances. Fire brigade attended.', ClaimedAmount: 8750, Status: 'Pending' },\n  { ClaimID: 'CLM-003', PolicyHolder: 'Mohammed Al-Rashid', PolicyNumber: 'PN-9901', ClaimType: 'Motor', IncidentDate: '2026-06-01', Description: 'Rear-end collision on motorway. Third party vehicle hit insured from behind at approximately 40mph. Whiplash reported.', ClaimedAmount: 3200, Status: 'Pending' },\n  { ClaimID: 'CLM-004', PolicyHolder: 'Linda Patel', PolicyNumber: 'PN-1102', ClaimType: 'Travel', IncidentDate: '2026-05-15', Description: 'Holiday to Tenerife cancelled due to airline insolvency. Requesting full refund of flights and accommodation.', ClaimedAmount: 4100, Status: 'Pending' },\n  { ClaimID: 'CLM-005', PolicyHolder: 'Derek Hutchinson', PolicyNumber: 'PN-5567', ClaimType: 'Home', IncidentDate: '2026-06-03', Description: 'Storm damage to roof tiles during recent high winds. Three tiles dislodged causing minor water ingress to loft.', ClaimedAmount: 1850, Status: 'Pending' },\n  { ClaimID: 'CLM-006', PolicyHolder: 'Yusuf Adebayo', PolicyNumber: 'PN-8834', ClaimType: 'Motor', IncidentDate: '2026-05-30', Description: 'Windscreen cracked by stone on dual carriageway. No other damage. Requesting full windscreen replacement.', ClaimedAmount: 650, Status: 'Pending' },\n  { ClaimID: 'CLM-007', PolicyHolder: 'Caroline Webb', PolicyNumber: 'PN-2290', ClaimType: 'Commercial', IncidentDate: '2026-05-20', Description: 'Break-in at retail premises. Laptop computers and stock stolen. Security camera footage available. Police report filed.', ClaimedAmount: 22000, Status: 'Pending' },\n  { ClaimID: 'CLM-008', PolicyHolder: 'Ryan Chambers', PolicyNumber: 'PN-4456', ClaimType: 'Travel', IncidentDate: '2026-06-01', Description: 'Medical expenses incurred abroad after gastroenteritis requiring hospitalisation for two nights in Malaga.', ClaimedAmount: 3900, Status: 'Pending' },\n  { ClaimID: 'CLM-009', PolicyHolder: 'Fatima Nwosu', PolicyNumber: 'PN-7713', ClaimType: 'Home', IncidentDate: '2026-05-25', Description: 'Burst pipe in bathroom caused flooding to ground floor. Flooring and two rooms of furniture damaged.', ClaimedAmount: 11400, Status: 'Pending' },\n  { ClaimID: 'CLM-010', PolicyHolder: 'Thomas Blythe', PolicyNumber: 'PN-0023', ClaimType: 'Motor', IncidentDate: '2026-05-18', Description: 'Vehicle damage sustained in supermarket car park. No third party details left. No witnesses. Damage inconsistent with stated impact direction.', ClaimedAmount: 2300, Status: 'Pending' },\n  { ClaimID: 'CLM-0875', PolicyHolder: 'James Thornton', PolicyNumber: 'PN-7821', ClaimType: 'Motor', IncidentDate: '2025-03-11', Description: 'Windscreen chip repair following motorway debris.', ClaimedAmount: 450, Status: 'Settled' },\n  { ClaimID: 'CLM-0641', PolicyHolder: 'Mohammed Al-Rashid', PolicyNumber: 'PN-9901', ClaimType: 'Motor', IncidentDate: '2024-11-02', Description: 'Minor collision at roundabout. Front bumper and headlight replacement.', ClaimedAmount: 1800, Status: 'Settled' },\n  { ClaimID: 'CLM-0712', PolicyHolder: 'Caroline Webb', PolicyNumber: 'PN-2290', ClaimType: 'Commercial', IncidentDate: '2025-01-19', Description: 'Water damage to stock from leaking roof following heavy rainfall.', ClaimedAmount: 5400, Status: 'Settled' },\n  { ClaimID: 'CLM-0488', PolicyHolder: 'Thomas Blythe', PolicyNumber: 'PN-0023', ClaimType: 'Motor', IncidentDate: '2024-09-30', Description: 'Vehicle damage claimed in retail car park. No witnesses or third party details. Claim declined following engineer assessment - damage inconsistent with description.', ClaimedAmount: 2100, Status: 'Declined' },\n  { ClaimID: 'CLM-0590', PolicyHolder: 'Sarah Okafor', PolicyNumber: 'PN-3345', ClaimType: 'Home', IncidentDate: '2025-06-14', Description: 'Accidental damage to wall-mounted television during furniture move.', ClaimedAmount: 900, Status: 'Settled' },\n  { ClaimID: 'CLM-0533', PolicyHolder: 'Fatima Nwosu', PolicyNumber: 'PN-7713', ClaimType: 'Home', IncidentDate: '2024-12-05', Description: 'Slow leak under kitchen sink causing cabinet damage.', ClaimedAmount: 3200, Status: 'Settled' },\n  { ClaimID: 'CLM-0921', PolicyHolder: 'Linda Patel', PolicyNumber: 'PN-1102', ClaimType: 'Travel', IncidentDate: '2025-08-22', Description: 'Lost luggage on return flight from Portugal. Airline compensation insufficient.', ClaimedAmount: 750, Status: 'Settled' }\n];\n\nconst q = String(query || '').toLowerCase().trim();\nif (!q) {\n  return 'Please provide a claim ID (CLM-xxx), policy number (PN-xxxx), policyholder name, or claim type.';\n}\n\nconst matches = claims.filter(c =>\n  c.ClaimID.toLowerCase().includes(q) ||\n  c.PolicyNumber.toLowerCase().includes(q) ||\n  c.PolicyHolder.toLowerCase().includes(q) ||\n  c.ClaimType.toLowerCase() === q\n);\n\nif (matches.length === 0) {\n  return `No claims found matching \"${query}\". Try a claim ID like CLM-003, a policy number like PN-9901, or a policyholder name.`;\n}\n\nreturn JSON.stringify(matches, null, 2);"
+      }
+    },
+    {
+      "id": "tool-history-1",
+      "name": "claim_history",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        460,
+        540
+      ],
+      "parameters": {
+        "name": "claim_history",
+        "description": "Get the full claims history for a customer by policy number (e.g. PN-0023) or policyholder name (e.g. Thomas Blythe). Returns all current and previous claims on that policy in date order, with total claimed amount and a flag if there are repeat similar claims. Use this when assessing a new claim to check prior history.",
+        "language": "javaScript",
+        "jsCode": "const claims = [\n  { ClaimID: 'CLM-001', PolicyHolder: 'James Thornton', PolicyNumber: 'PN-7821', ClaimType: 'Motor', IncidentDate: '2026-06-02', Description: 'Vehicle stolen from residential street overnight.', ClaimedAmount: 12500, Status: 'Pending' },\n  { ClaimID: 'CLM-002', PolicyHolder: 'Sarah Okafor', PolicyNumber: 'PN-3345', ClaimType: 'Home', IncidentDate: '2026-05-28', Description: 'Kitchen fire caused by unattended cooking.', ClaimedAmount: 8750, Status: 'Pending' },\n  { ClaimID: 'CLM-003', PolicyHolder: 'Mohammed Al-Rashid', PolicyNumber: 'PN-9901', ClaimType: 'Motor', IncidentDate: '2026-06-01', Description: 'Rear-end collision on motorway. Whiplash reported.', ClaimedAmount: 3200, Status: 'Pending' },\n  { ClaimID: 'CLM-004', PolicyHolder: 'Linda Patel', PolicyNumber: 'PN-1102', ClaimType: 'Travel', IncidentDate: '2026-05-15', Description: 'Holiday cancelled due to airline insolvency.', ClaimedAmount: 4100, Status: 'Pending' },\n  { ClaimID: 'CLM-005', PolicyHolder: 'Derek Hutchinson', PolicyNumber: 'PN-5567', ClaimType: 'Home', IncidentDate: '2026-06-03', Description: 'Storm damage to roof tiles.', ClaimedAmount: 1850, Status: 'Pending' },\n  { ClaimID: 'CLM-006', PolicyHolder: 'Yusuf Adebayo', PolicyNumber: 'PN-8834', ClaimType: 'Motor', IncidentDate: '2026-05-30', Description: 'Windscreen cracked by stone.', ClaimedAmount: 650, Status: 'Pending' },\n  { ClaimID: 'CLM-007', PolicyHolder: 'Caroline Webb', PolicyNumber: 'PN-2290', ClaimType: 'Commercial', IncidentDate: '2026-05-20', Description: 'Break-in at retail premises. Stock stolen.', ClaimedAmount: 22000, Status: 'Pending' },\n  { ClaimID: 'CLM-008', PolicyHolder: 'Ryan Chambers', PolicyNumber: 'PN-4456', ClaimType: 'Travel', IncidentDate: '2026-06-01', Description: 'Medical expenses abroad.', ClaimedAmount: 3900, Status: 'Pending' },\n  { ClaimID: 'CLM-009', PolicyHolder: 'Fatima Nwosu', PolicyNumber: 'PN-7713', ClaimType: 'Home', IncidentDate: '2026-05-25', Description: 'Burst pipe caused flooding to ground floor.', ClaimedAmount: 11400, Status: 'Pending' },\n  { ClaimID: 'CLM-010', PolicyHolder: 'Thomas Blythe', PolicyNumber: 'PN-0023', ClaimType: 'Motor', IncidentDate: '2026-05-18', Description: 'Car park damage. No witnesses. Damage inconsistent with stated impact direction.', ClaimedAmount: 2300, Status: 'Pending' },\n  { ClaimID: 'CLM-0875', PolicyHolder: 'James Thornton', PolicyNumber: 'PN-7821', ClaimType: 'Motor', IncidentDate: '2025-03-11', Description: 'Windscreen chip repair.', ClaimedAmount: 450, Status: 'Settled' },\n  { ClaimID: 'CLM-0641', PolicyHolder: 'Mohammed Al-Rashid', PolicyNumber: 'PN-9901', ClaimType: 'Motor', IncidentDate: '2024-11-02', Description: 'Minor collision at roundabout.', ClaimedAmount: 1800, Status: 'Settled' },\n  { ClaimID: 'CLM-0712', PolicyHolder: 'Caroline Webb', PolicyNumber: 'PN-2290', ClaimType: 'Commercial', IncidentDate: '2025-01-19', Description: 'Water damage to stock from leaking roof.', ClaimedAmount: 5400, Status: 'Settled' },\n  { ClaimID: 'CLM-0488', PolicyHolder: 'Thomas Blythe', PolicyNumber: 'PN-0023', ClaimType: 'Motor', IncidentDate: '2024-09-30', Description: 'Car park damage claim. No witnesses. Declined - damage inconsistent with description.', ClaimedAmount: 2100, Status: 'Declined' },\n  { ClaimID: 'CLM-0590', PolicyHolder: 'Sarah Okafor', PolicyNumber: 'PN-3345', ClaimType: 'Home', IncidentDate: '2025-06-14', Description: 'Accidental damage to television.', ClaimedAmount: 900, Status: 'Settled' },\n  { ClaimID: 'CLM-0533', PolicyHolder: 'Fatima Nwosu', PolicyNumber: 'PN-7713', ClaimType: 'Home', IncidentDate: '2024-12-05', Description: 'Slow leak under kitchen sink.', ClaimedAmount: 3200, Status: 'Settled' },\n  { ClaimID: 'CLM-0921', PolicyHolder: 'Linda Patel', PolicyNumber: 'PN-1102', ClaimType: 'Travel', IncidentDate: '2025-08-22', Description: 'Lost luggage on return flight.', ClaimedAmount: 750, Status: 'Settled' }\n];\n\nconst q = String(query || '').toLowerCase().trim();\nif (!q) {\n  return 'Please provide a policy number (PN-xxxx) or policyholder name.';\n}\n\nconst history = claims\n  .filter(c => c.PolicyNumber.toLowerCase() === q || c.PolicyHolder.toLowerCase().includes(q))\n  .sort((a, b) => a.IncidentDate.localeCompare(b.IncidentDate));\n\nif (history.length === 0) {\n  return `No claims found for \"${query}\". Try a policy number like PN-0023 or a policyholder name.`;\n}\n\nconst total = history.reduce((s, c) => s + c.ClaimedAmount, 0);\nconst declined = history.filter(c => c.Status === 'Declined').length;\nconst types = history.map(c => c.ClaimType);\nconst repeatType = types.length > 1 && new Set(types).size === 1;\n\nlet out = `Claims history for ${history[0].PolicyHolder} (${history[0].PolicyNumber}) — ${history.length} claim(s), total claimed £${total.toLocaleString('en-GB')}:\\n\\n`;\nout += history.map(c => `${c.IncidentDate} | ${c.ClaimID} | ${c.ClaimType} | £${c.ClaimedAmount.toLocaleString('en-GB')} | ${c.Status} | ${c.Description}`).join('\\n');\n\nconst flags = [];\nif (declined > 0) flags.push(`${declined} previously DECLINED claim(s) on this policy`);\nif (repeatType && history.length >= 2) flags.push(`repeat ${types[0]} claims pattern - review recommended`);\nif (flags.length) out += `\\n\\n⚠ REVIEW FLAGS: ${flags.join('; ')}`;\n\nreturn out;"
+      }
+    },
+    {
+      "id": "tool-usage-1",
+      "name": "search_usage_log",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        540
+      ],
+      "parameters": {
+        "name": "search_usage_log",
+        "description": "Search the JenBot usage log - the record of questions Jensten staff have asked the assistant. Input: a keyword, product category (Property, Liability, Commercial, Motor, Retail, Food & Hospitality, Goods in Transit, Specialist, London Markets), department (Retail Broking, Underwriting, Account Management, London Markets), or staff name. Returns matching log entries.",
+        "language": "javaScript",
+        "jsCode": "const log = [\n  ['2026-06-02 09:14','Rachel Thornton','Retail Broking','What does Property Owners cover for residential lets?','Property','SES-001'],\n  ['2026-06-02 09:31','James Okafor','Underwriting','Is a thatched property eligible for Property Owners?','Property','SES-002'],\n  ['2026-06-02 10:02','Sarah Chen','Retail Broking','What are the liability limits for Contractors Combined?','Commercial','SES-003'],\n  ['2026-06-02 11:17','Mohammed Hassan','Account Management','Who do I contact for a Food and Hospitality quote?','Food & Hospitality','SES-004'],\n  ['2026-06-02 14:05','Linda Webb','Underwriting','What commercial motor products do we have for fleets?','Motor','SES-005'],\n  ['2026-06-03 08:55','Derek Patel','Retail Broking','Minimum premium for Commercial Combined?','Commercial','SES-006'],\n  ['2026-06-03 09:42','Yusuf Adebayo','London Markets','Can we cover a Grade 1 listed building?','Property','SES-007'],\n  ['2026-06-03 10:28','Caroline Nwosu','Retail Broking','What does Liability Land cover?','Liability','SES-008'],\n  ['2026-06-03 11:14','Ryan Hutchinson','Account Management','Is Haulage Xtra suitable for a 12-vehicle fleet?','Liability','SES-009'],\n  ['2026-06-03 14:33','Fatima Blythe','Underwriting','What cover does Home Assure provide for Airbnb properties?','Property','SES-010'],\n  ['2026-06-04 09:07','Thomas Rahman','Retail Broking','Can we cover a restaurant with a Grade 2 listed building?','Food & Hospitality','SES-011'],\n  ['2026-06-04 10:19','Alice Kimura','Underwriting','What trades are acceptable for Liability Combined?','Liability','SES-012'],\n  ['2026-06-04 11:02','Ben Okonkwo','Account Management','What is the maximum TSI for Property Owners?','Property','SES-013'],\n  ['2026-06-04 13:45','Sophie Clarke','Retail Broking','Does Hair and Beauty cover treatment liability?','Retail','SES-014'],\n  ['2026-06-04 15:22','Amir Shah','Underwriting','What goods in transit cover is available for European haulage?','Goods in Transit','SES-015'],\n  ['2026-06-05 08:44','Emma Davies','Retail Broking','What is the maximum employer liability limit for Haulage Couriers?','Liability','SES-016'],\n  ['2026-06-05 09:31','Luke Farooq','Account Management','Who handles terrorism cover?','Specialist','SES-017'],\n  ['2026-06-05 10:14','Priya Mehta','Underwriting','What is the maximum single article limit for Home Assure?','Property','SES-018'],\n  ['2026-06-05 11:28','George Williams','Retail Broking','Can we insure a business with less than 500k turnover under Commercial Combined?','Commercial','SES-019'],\n  ['2026-06-05 13:55','Hannah Lee','Account Management','Is a B&B eligible for Home Assure or Property Owners?','Property','SES-020'],\n  ['2026-06-06 09:12','Callum Brown','Retail Broking','What is the public liability limit for Food and Hospitality?','Food & Hospitality','SES-021'],\n  ['2026-06-06 10:03','Nadia Hassan','Underwriting','Does Commercial Combined cover legal expenses?','Commercial','SES-022'],\n  ['2026-06-06 11:47','Ravi Patel','Account Management','What is the minimum premium for Property Owners bespoke quotes?','Property','SES-023'],\n  ['2026-06-06 14:22','Jessica OBrien','Retail Broking','Can we cover a caravan park with multiple units?','Personal','SES-024'],\n  ['2026-06-06 15:08','Marcus Thompson','Underwriting','What excess of loss liability capacity do we have?','Commercial','SES-025'],\n  ['2026-06-07 09:35','Claire Gonzalez','London Markets','What products are available via Jensten London Markets?','London Markets','SES-026'],\n  ['2026-06-07 10:41','David Kim','Retail Broking','What shops and retail products do we offer?','Retail','SES-027'],\n  ['2026-06-07 11:55','Amara Obi','Account Management','Does Liability Per Capita cover businesses with more than 10 employees?','Liability','SES-028'],\n  ['2026-06-07 13:18','Jack Morrison','Underwriting','What commercial vehicle products are available for 3.5T or less?','Motor','SES-029'],\n  ['2026-06-07 14:44','Zoe Blackwood','Retail Broking','What does the Haulage Xtra product combine?','Goods in Transit','SES-030']\n];\n\nconst q = String(query || '').toLowerCase().trim();\nconst matches = q\n  ? log.filter(r => r.some(f => String(f).toLowerCase().includes(q)))\n  : log;\n\nif (matches.length === 0) {\n  return `No usage log entries matching \"${query}\". Try a category like Liability, a department like Underwriting, or a keyword.`;\n}\n\nconst lines = matches.slice(0, 15).map(r => `${r[0]} | ${r[1]} (${r[2]}) | \"${r[3]}\" | ${r[4]} | ${r[5]}`);\nlet out = `${matches.length} entr${matches.length === 1 ? 'y' : 'ies'} found:\\n` + lines.join('\\n');\nif (matches.length > 15) out += `\\n...and ${matches.length - 15} more.`;\nreturn out;"
+      }
+    },
+    {
+      "id": "tool-stats-1",
+      "name": "usage_stats",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        860,
+        540
+      ],
+      "parameters": {
+        "name": "usage_stats",
+        "description": "Get summary statistics from the JenBot usage log: total queries, breakdown by product category, and breakdown by department. No input needed - pass an empty string or any text.",
+        "language": "javaScript",
+        "jsCode": "const cats = {'Property':8,'Liability':5,'Commercial':5,'Food & Hospitality':3,'Motor':2,'Retail':2,'Goods in Transit':2,'Specialist':1,'London Markets':1,'Personal':1};\nconst depts = {'Retail Broking':12,'Underwriting':9,'Account Management':7,'London Markets':2};\n\nlet out = 'JenBot Usage Statistics (June 2026, week 1):\\n\\nTotal queries: 30\\n\\nBy product category:\\n';\nout += Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `  ${k}: ${v}`).join('\\n');\nout += '\\n\\nBy department:\\n';\nout += Object.entries(depts).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `  ${k}: ${v}`).join('\\n');\nout += '\\n\\nTop product category: Property. Busiest department: Retail Broking.';\nreturn out;"
+      }
+    }
+  ],
+  "connections": {
+    "lookup_claim": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "claim_history": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search_usage_log": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "usage_stats": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true
+  }
+}

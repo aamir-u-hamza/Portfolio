@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate code and configs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate JSON files
+        run: |
+          find . -name '*.json' -not -path './.git/*' -print0 \
+            | xargs -0 -I{} python3 -m json.tool {} /dev/null
+
+      - name: Syntax-check JavaScript
+        run: |
+          find . -name '*.js' -not -path './.git/*' -print0 | xargs -0 -n1 node --check
+
+      - name: Compile Python
+        run: |
+          find . -name '*.py' -not -path './.git/*' -print0 | xargs -0 python3 -m py_compile
+
+      - name: Syntax-check n8n Code nodes
+        run: python3 .github/scripts/check_n8n_code.py
+
+      - name: Validate Docker Compose file
+        working-directory: 05-self-hosted-automation-platform
+        run: docker compose --env-file .env.example config --quiet
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

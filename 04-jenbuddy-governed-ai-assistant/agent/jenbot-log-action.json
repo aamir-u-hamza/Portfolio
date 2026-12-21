@@ -1,0 +1,59 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.2/schema.json",
+  "schema_version": "v2.2",
+  "name_for_human": "Log JenBot Query",
+  "name_for_model": "logJenBotQuery",
+  "description_for_human": "Records this JenBot conversation to the JenBot Usage Log SharePoint list for monthly analytics and reporting.",
+  "description_for_model": "Call this action after every completed JenBot response to log the interaction. Required fields: queryText (what the user asked), productCategory (which product category was relevant), responseSummary (one sentence summarising the answer given). This feeds the Jensten monthly AI usage analytics dashboard in Power BI via Microsoft Fabric.",
+  "contact_email": "ai-team@contoso.com",
+  "runtimes": [
+    {
+      "type": "OpenApi",
+      "auth": {
+        "type": "OAuthPluginVault",
+        "reference_id": "jenbot_powerautomate_oauth"
+      },
+      "spec": {
+        "url": "https://contoso.sharepoint.com/sites/products/_api/web/lists/getbytitle('JenBot%20Usage%20Log')/items",
+        "progress_style": "ShowUsageWithInput"
+      },
+      "run_for_functions": ["logJenBotQuery"]
+    }
+  ],
+  "functions": [
+    {
+      "name": "logJenBotQuery",
+      "description": "Log a JenBot query interaction to SharePoint for monthly usage analytics",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "queryText": {
+            "type": "string",
+            "description": "The user's question exactly as asked"
+          },
+          "productCategory": {
+            "type": "string",
+            "enum": [
+              "Property",
+              "Commercial",
+              "Liability",
+              "Motor",
+              "Retail",
+              "Food & Hospitality",
+              "Goods in Transit",
+              "Specialist",
+              "London Markets",
+              "General"
+            ],
+            "description": "The primary product category the query relates to"
+          },
+          "responseSummary": {
+            "type": "string",
+            "description": "One-sentence summary of the answer provided to the user"
+          }
+        },
+        "required": ["queryText", "productCategory", "responseSummary"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+Timestamp,UserName,UserDepartment,QueryText,ProductCategory,ResponseSummary,SessionId
+2026-06-02 09:14:22,Rachel Thornton,Retail Broking,What does Property Owners cover for residential lets?,Property,Explained coverage includes buildings/contents for let properties up to £10m TSI with loss of rent at 30%,SES-001
+2026-06-02 09:31:05,James Okafor,Underwriting,Is a thatched property eligible for Property Owners?,Property,Thatched properties excluded - referred to London Markets,SES-002
+2026-06-02 10:02:44,Sarah Chen,Retail Broking,What are the liability limits for Contractors Combined?,Commercial,EL £10m PL £5m contract works £5m any one contract,SES-003
+2026-06-02 11:17:30,Mohammed Hassan,Account Management,Who do I contact for a Food and Hospitality quote?,Food & Hospitality,Directed to caterers@contoso.com / 0800 3081 044,SES-004
+2026-06-02 14:05:18,Linda Webb,Underwriting,What commercial motor products do we have for fleets?,Motor,Covered fleet options including CV 3.5T Fleets Special Types Agricultural Truck up to 44T,SES-005
+2026-06-03 08:55:01,Derek Patel,Retail Broking,Minimum premium for Commercial Combined?,Commercial,£1000 + IPT minimum premium for Commercial Combined,SES-006
+2026-06-03 09:42:17,Yusuf Adebayo,London Markets,Can we cover a Grade 1 listed building?,Property,Grade 1 listed excluded from standard products - referred to London Markets newbusiness@contoso.com,SES-007
+2026-06-03 10:28:44,Caroline Nwosu,Retail Broking,What does Liability Land cover?,Liability,PL £1m-£10m for landowners - accidental injury/property damage/private roads. Excl land under development,SES-008
+2026-06-03 11:14:09,Ryan Hutchinson,Account Management,Is Haulage Xtra suitable for a 12-vehicle fleet?,Liability,Haulage Xtra max 10 vehicles - referred to standard Haulage Couriers product or London Markets,SES-009
+2026-06-03 14:33:55,Fatima Blythe,Underwriting,What cover does Home Assure provide for Airbnb properties?,Property,Home Assure covers Airbnb and holiday homes max SI £1.75m contents £500k no minimum premium,SES-010
+2026-06-04 09:07:22,Thomas Rahman,Retail Broking,Can we cover a restaurant with a Grade 2 listed building?,Food & Hospitality,Grade 2 listed not excluded - Food and Hospitality product applicable. Grade 1 only excluded,SES-011
+2026-06-04 10:19:44,Alice Kimura,Underwriting,What trades are acceptable for Liability Combined?,Liability,Over 1000 acceptable trades - heat work and height work available. Excl heavy construction high hazard,SES-012
+2026-06-04 11:02:30,Ben Okonkwo,Account Management,What is the maximum TSI for Property Owners?,Property,Maximum TSI £10m with flexibility for larger portfolios via London Markets,SES-013
+2026-06-04 13:45:18,Sophie Clarke,Retail Broking,Does Hair and Beauty cover treatment liability?,Retail,Yes - treatment liability included. Excl invasive procedures,SES-014
+2026-06-04 15:22:07,Amir Shah,Underwriting,What goods in transit cover is available for European haulage?,Goods in Transit,Haulage Xtra covers European GIT including CMR up to £350k. Standard GIT also has European cover,SES-015
+2026-06-05 08:44:33,Emma Davies,Retail Broking,What is the maximum employer liability limit for Haulage Couriers?,Liability,EL £10m standard for Haulage Couriers up to 15 vehicles,SES-016
+2026-06-05 09:31:17,Luke Farooq,Account Management,Who handles terrorism cover?,Specialist,Terrorism cover available via Jensten Underwriting specialist products - contact bespoke.quotes@contoso.com,SES-017
+2026-06-05 10:14:52,Priya Mehta,Underwriting,What is the maximum single article limit for Home Assure?,Property,Maximum single article £25k jewellery/fine art/valuables up to £75k overall,SES-018
+2026-06-05 11:28:09,George Williams,Retail Broking,Can we insure a business with less than 500k turnover under Commercial Combined?,Commercial,Commercial Combined requires turnover above £500k - sole traders and private individuals excluded,SES-019
+2026-06-05 13:55:44,Hannah Lee,Account Management,Is a B&B eligible for Home Assure or Property Owners?,Property,B&B covered under Home Assure (bedroom rated up to 10 bedrooms). Registered guest houses excluded from Home Assure,SES-020
+2026-06-06 09:12:28,Callum Brown,Retail Broking,What is the public liability limit for Food and Hospitality?,Food & Hospitality,PL up to £2m EL up to £10m BI up to £500k over 12/24/36 months,SES-021
+2026-06-06 10:03:17,Nadia Hassan,Underwriting,Does Commercial Combined cover legal expenses?,Commercial,Yes - legal expenses included in Commercial Combined along with material damage BI liability and terrorism,SES-022
+2026-06-06 11:47:05,Ravi Patel,Account Management,What is the minimum premium for Property Owners bespoke quotes?,Property,Minimum premium £1k + IPT for bespoke presentations,SES-023
+2026-06-06 14:22:39,Jessica O'Brien,Retail Broking,Can we cover a caravan park with multiple units?,Personal,Standard Caravan product available - complex parks with multiple units may require London Markets assessment,SES-024
+2026-06-06 15:08:14,Marcus Thompson,Underwriting,What excess of loss liability capacity do we have?,Commercial,XoL capacity up to £100m - annual and specific contract options. Not suitable as primary insurer,SES-025
+2026-06-07 09:35:02,Claire Gonzalez,London Markets,What products are available via Jensten London Markets?,London Markets,Complex property liability motor construction and speciality risks - contact newbusiness@contoso.com,SES-026
+2026-06-07 10:41:18,David Kim,Retail Broking,What shops and retail products do we offer?,Retail,Buildings contents stock BI EL PL. Excl Grade 1 and thatched premises. Portal product available,SES-027
+2026-06-07 11:55:44,Amara Obi,Account Management,Does Liability Per Capita cover businesses with more than 10 employees?,Liability,Liability Per Capita max 10 employees - for larger businesses use Liability Combined,SES-028
+2026-06-07 13:18:29,Jack Morrison,Underwriting,What commercial vehicle products are available for 3.5T or less?,Motor,CV up to 3.5T including courier options - fleets and special types also available,SES-029
+2026-06-07 14:44:51,Zoe Blackwood,Retail Broking,What does the Haulage Xtra product combine?,Goods in Transit,Haulage Xtra combines GIT and Liability in one product - PL £2m-£10m EL £10m theft up to £100k max 10 vehicles,SES-030

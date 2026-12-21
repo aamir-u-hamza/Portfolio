@@ -1,0 +1,226 @@
+<mxfile host="65bd71144e">
+    <diagram id="jenbuddy-v2" name="JenBuddy Architecture v2">
+        <mxGraphModel dx="2115" dy="1239" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1600" pageHeight="1050" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="10" value="&lt;font size=&quot;18&quot;&gt;&lt;b&gt;JenBuddy — Jensten Internal AI Agent&amp;nbsp;&lt;/b&gt;&lt;/font&gt;" style="text;html=1;align=left;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="12" y="-7" width="960" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="11" value="Updated June 2026 · Copilot Studio Workflows Canvas · Dual Knowledge Grounding · Human-in-the-Loop · ML Estate · MCP Integration · Power Apps Review Layer" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#555555;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="44" width="960" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="12" value="&lt;b&gt;Emma Davies — Retail Broking&lt;/b&gt;&lt;br/&gt;What is the max EL limit for Haulage Couriers?" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;align=center;" parent="1" vertex="1">
+                    <mxGeometry x="280" y="72" width="310" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="a01" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6c8ebf;strokeWidth=2;" parent="1" source="12" target="20" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="20" value="&lt;b&gt;LAYER 1 — Copilot Studio: JenBuddy Declarative Agent&lt;/b&gt;" style="swimlane;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;startSize=26;fontColor=#1d4ed8;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="142" width="940" height="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="21" value="&lt;b&gt;NLP Processing&lt;/b&gt;&lt;br/&gt;Intent: product lookup&lt;br/&gt;Entity: Haulage Couriers&lt;br/&gt;Type: EL limit query" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=6;" parent="20" vertex="1">
+                    <mxGeometry x="8" y="34" width="190" height="96" as="geometry"/>
+                </mxCell>
+                <mxCell id="22a" value="&lt;b&gt;Knowledge 1 (RAG)&lt;/b&gt;&lt;br/&gt;Product &amp;amp; Risk Appetite Guide&lt;br/&gt;PDF · SharePoint&lt;br/&gt;OneDriveAndSharePoint · Ready" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" parent="20" vertex="1">
+                    <mxGeometry x="210" y="34" width="194" height="96" as="geometry"/>
+                </mxCell>
+                <mxCell id="22b" value="&lt;b&gt;Knowledge 2 (RAG)&lt;/b&gt;&lt;br/&gt;Jensten Website (public URL)&lt;br/&gt;https://www.jensten.co.uk&lt;br/&gt;PublicWebsite capability · Ready" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=6;" parent="20" vertex="1">
+                    <mxGeometry x="416" y="34" width="194" height="96" as="geometry"/>
+                </mxCell>
+                <mxCell id="23" value="&lt;b&gt;JenBuddy Grounded Response&lt;/b&gt;&lt;br/&gt;Haulage Couriers: EL £10m, PL £2m–£10m&lt;br/&gt;Up to 15 vehicles · Minimum premium £450&lt;br/&gt;Contact: liability@contoso.com / 0800 3081 151" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;spacingLeft=6;" parent="20" vertex="1">
+                    <mxGeometry x="622" y="34" width="308" height="96" as="geometry"/>
+                </mxCell>
+                <mxCell id="a02" value="Agent triggers Workflows canvas after every response" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#006EAF;fontColor=#006EAF;fontSize=10;fontStyle=1;strokeWidth=2;" parent="1" source="20" target="30" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="30" value="&lt;b&gt;LAYER 2 — Copilot Studio Workflows Canvas (May 2026): AI Classification · Intent Routing · Human Review&lt;/b&gt;" style="swimlane;html=1;fillColor=#e3f2fd;strokeColor=#006EAF;fontSize=13;startSize=28;fontColor=#006EAF;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="308" width="940" height="235" as="geometry"/>
+                </mxCell>
+                <mxCell id="31" value="&lt;b&gt;Trigger&lt;/b&gt;&lt;br/&gt;Agent calls flow&lt;br/&gt;5 typed inputs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#006EAF;fontSize=11;" parent="30" vertex="1">
+                    <mxGeometry x="8" y="36" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="32" value="&lt;b&gt;Get My Profile&lt;/b&gt;&lt;br/&gt;Office 365 Users V2&lt;br/&gt;Display name + dept" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#006EAF;fontSize=11;" parent="30" vertex="1">
+                    <mxGeometry x="143" y="36" width="125" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="33" value="&lt;b&gt;Compose&lt;/b&gt;&lt;br/&gt;Session ID&lt;br/&gt;SES-concat(rand)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#006EAF;fontSize=11;" parent="30" vertex="1">
+                    <mxGeometry x="283" y="36" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="34" value="&lt;b&gt;M365 Copilot&lt;/b&gt;&lt;br/&gt;&lt;i&gt;Classifier Node&lt;/i&gt;&lt;br/&gt;Returns ONE word:&lt;br/&gt;Standard · Referral&lt;br/&gt;Claims · Compliance" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;" parent="30" vertex="1">
+                    <mxGeometry x="418" y="28" width="135" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="35" value="&lt;b&gt;If / Else&lt;/b&gt;&lt;br/&gt;3-branch routing" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#006EAF;fontSize=11;fontStyle=1;" parent="30" vertex="1">
+                    <mxGeometry x="568" y="36" width="115" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="36a" value="&lt;b&gt;Claims&lt;/b&gt;&lt;br/&gt;Compose: claims flag&lt;br/&gt;+ claims context note" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" parent="30" vertex="1">
+                    <mxGeometry x="700" y="28" width="140" height="58" as="geometry"/>
+                </mxCell>
+                <mxCell id="36b" value="&lt;b&gt;Compliance — Human Review&lt;/b&gt;&lt;br/&gt;Email notification to reviewer&lt;br/&gt;Workflow PAUSES&lt;br/&gt;Awaits Approve / Reject" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;fontStyle=1;" parent="30" vertex="1">
+                    <mxGeometry x="700" y="97" width="140" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="36c" value="&lt;b&gt;Else&lt;/b&gt;&lt;br/&gt;Standard + Referral&lt;br/&gt;No escalation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" parent="30" vertex="1">
+                    <mxGeometry x="700" y="178" width="140" height="47" as="geometry"/>
+                </mxCell>
+                <mxCell id="37" value="&lt;b&gt;SharePoint: Create item&lt;/b&gt;&lt;br/&gt;ALL branches converge here&lt;br/&gt;Writes: IntentClass + ReviewStatus" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;" parent="30" vertex="1">
+                    <mxGeometry x="310" y="155" width="210" height="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="38" value="&lt;b&gt;Respond to agent&lt;/b&gt;&lt;br/&gt;Mandatory on every branch&lt;br/&gt;Signals completion" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#006EAF;fontSize=11;" parent="30" vertex="1">
+                    <mxGeometry x="80" y="155" width="210" height="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="e31" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#006EAF;" parent="30" source="31" target="32" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e32" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#006EAF;" parent="30" source="32" target="33" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e33" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#006EAF;" parent="30" source="33" target="34" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e34" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#006EAF;" parent="30" source="34" target="35" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e35a" value="Claims" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;fontColor=#92400e;fontSize=9;" parent="30" source="35" target="36a" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e35b" value="Compliance" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#b85450;fontColor=#b85450;fontSize=9;" parent="30" source="35" target="36b" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e35c" value="Else" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;fontColor=#82b366;fontSize=9;" parent="30" source="35" target="36c" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e36a" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;" parent="30" source="36a" target="37" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e36b" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;" parent="30" source="36b" target="37" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e36c" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;" parent="30" source="36c" target="37" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e37" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#006EAF;" parent="30" source="37" target="38" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="a03" value="Rows written with IntentClass + ReviewStatus" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;fontColor=#82b366;fontSize=10;strokeWidth=2;" parent="1" source="30" target="40" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="40" value="&lt;b&gt;LAYER 3 — SharePoint / Microsoft Lists: JenBuddy Usage Log&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Row: 2026-06-05 09:42 | Emma Davies | Retail Broking | Liability | EL £10m 15 vehicles | SES-016&amp;nbsp;&lt;br&gt;&lt;/font&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;Columns: Title · Date · Username · Department · QueryText · ProductCategory · ResponseSummary · SessionId · IntentClass · ReviewStatus&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;align=left;spacingLeft=10;verticalAlign=top;spacingTop=6;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="563" width="635" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="41" value="&lt;b&gt;Power Apps — Review Layer&lt;/b&gt;&lt;br/&gt;Browse screen + Record detail view&lt;br/&gt;Non-technical staff review usage&lt;br/&gt;without Fabric or Power BI access" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;spacingLeft=6;" parent="1" vertex="1">
+                    <mxGeometry x="660" y="563" width="295" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="a04b" value="business review" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#9673a6;dashed=1;fontColor=#9673a6;fontSize=9;" parent="1" source="40" target="41" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="a04" value="Dataflow Gen2 — nightly extract" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d79b00;fontColor=#d79b00;fontSize=10;strokeWidth=2;" parent="1" source="40" target="50" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="50" value="&lt;b&gt;LAYER 4 — Microsoft Fabric Lakehouse (OneLake · ETL · ML Estate)&lt;/b&gt;" style="swimlane;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;startSize=26;fontColor=#92400e;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="663" width="940" height="145" as="geometry"/>
+                </mxCell>
+                <mxCell id="51" value="&lt;b&gt;Bronze — Raw Ingest&lt;/b&gt;&lt;br/&gt;SharePoint → OneLake&lt;br/&gt;Raw JSON · All rows&lt;br/&gt;Append-only · Delta partition" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;spacingLeft=6;" parent="50" vertex="1">
+                    <mxGeometry x="8" y="34" width="175" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="52" value="&lt;b&gt;Silver — Dataflow Gen2&lt;/b&gt;&lt;br/&gt;Power Query (M)&lt;br/&gt;Table: jenbot_query_log&lt;br/&gt;Typed · Deduped&lt;br/&gt;Timestamp → Date&lt;br/&gt;Category normalised" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=6;" parent="50" vertex="1">
+                    <mxGeometry x="196" y="34" width="175" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="53" value="&lt;b&gt;Gold — Delta Tables&lt;/b&gt;&lt;br/&gt;DirectLake semantic model&lt;br/&gt;SQL analytics endpoint&lt;br/&gt;Monthly aggregates&lt;br/&gt;OneLake lineage view" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;spacingLeft=6;" parent="50" vertex="1">
+                    <mxGeometry x="384" y="34" width="175" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="54" value="&lt;b&gt;ML Estate (Fabric)&lt;/b&gt;&lt;br/&gt;Jenbot_Training (ML model)&lt;br/&gt;Test_run (MLflow experiment)&lt;br/&gt;log-model notebook&lt;br/&gt;→ ML-ready today" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e1;strokeColor=#f57c00;fontSize=11;align=left;spacingLeft=6;fontStyle=1;" parent="50" vertex="1">
+                    <mxGeometry x="572" y="34" width="175" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="55" value="&lt;b&gt;Lineage View&lt;/b&gt;&lt;br/&gt;SharePoint → Dataflow&lt;br/&gt;→ Lakehouse → Model&lt;br/&gt;→ Report&lt;br/&gt;Source-to-report audit" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=6;" parent="50" vertex="1">
+                    <mxGeometry x="760" y="34" width="172" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="a05" value="DirectLake — no data copy, no refresh delay" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#b85450;fontColor=#b85450;fontSize=10;strokeWidth=2;" parent="1" source="50" target="60" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="60" value="&lt;b&gt;LAYER 5 — Power BI: JenBuddy Usage Dashboard&lt;/b&gt;" style="swimlane;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;startSize=26;fontColor=#9d174d;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="828" width="940" height="108" as="geometry"/>
+                </mxCell>
+                <mxCell id="61" value="&lt;b&gt;Queries by Category&lt;/b&gt;&lt;br/&gt;Bar chart&lt;br/&gt;Liability 7 · Property 6&lt;br/&gt;Commercial 5" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="60" vertex="1">
+                    <mxGeometry x="8" y="32" width="172" height="66" as="geometry"/>
+                </mxCell>
+                <mxCell id="62" value="&lt;b&gt;Daily Query Volume&lt;/b&gt;&lt;br/&gt;Line chart · 12-month&lt;br/&gt;Peak: Jun 6 (6 queries)&lt;br/&gt;Avg: 4.3/day" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="60" vertex="1">
+                    <mxGeometry x="192" y="32" width="172" height="66" as="geometry"/>
+                </mxCell>
+                <mxCell id="63" value="&lt;b&gt;Top Questions (Verbatim)&lt;/b&gt;&lt;br/&gt;EL limit Haulage Couriers&lt;br/&gt;Thatched property eligible?&lt;br/&gt;Grade 1 listed building?" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="60" vertex="1">
+                    <mxGeometry x="376" y="32" width="172" height="66" as="geometry"/>
+                </mxCell>
+                <mxCell id="64" value="&lt;b&gt;Usage by Team&lt;/b&gt;&lt;br/&gt;Donut chart&lt;br/&gt;Retail Broking 40%&lt;br/&gt;Underwriting 33%&lt;br/&gt;Acct Mgmt 27%" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="60" vertex="1">
+                    <mxGeometry x="560" y="32" width="172" height="66" as="geometry"/>
+                </mxCell>
+                <mxCell id="65" value="&lt;b&gt;IntentClass Breakdown&lt;/b&gt;&lt;br/&gt;&lt;i&gt;NEW in v2&lt;/i&gt;&lt;br/&gt;Standard 58% · Referral 22%&lt;br/&gt;Claims 14% · Compliance 6%" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" parent="60" vertex="1">
+                    <mxGeometry x="744" y="32" width="188" height="66" as="geometry"/>
+                </mxCell>
+                <mxCell id="90" value="&lt;b&gt;MCP Integration&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;Custom MCP Server · n8n · Streamable HTTP&lt;br&gt;&lt;/font&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;READ-ONLY · No write tools (protocol-level)&lt;/font&gt;" style="swimlane;html=1;fillColor=#e8eaf6;strokeColor=#3949ab;fontSize=12;startSize=48;fontColor=#1a237e;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="965" y="142" width="235" height="405" as="geometry"/>
+                </mxCell>
+                <mxCell id="91" value="&lt;b&gt;get_claims_history&lt;/b&gt;&lt;br/&gt;Policy ID → full claim history&lt;br/&gt;Read-only · n8n endpoint" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8eaf6;strokeColor=#3949ab;fontSize=11;" parent="90" vertex="1">
+                    <mxGeometry x="8" y="56" width="219" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="92" value="&lt;b&gt;search_claims&lt;/b&gt;&lt;br/&gt;Keyword / date filter&lt;br/&gt;Returns claim summaries" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8eaf6;strokeColor=#3949ab;fontSize=11;" parent="90" vertex="1">
+                    <mxGeometry x="8" y="128" width="219" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="93" value="&lt;b&gt;get_usage_stats&lt;/b&gt;&lt;br/&gt;Usage log analytics&lt;br/&gt;Returns aggregated data" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8eaf6;strokeColor=#3949ab;fontSize=11;" parent="90" vertex="1">
+                    <mxGeometry x="8" y="200" width="219" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="94" value="&lt;b&gt;get_policy_details&lt;/b&gt;&lt;br/&gt;Policy number → structured JSON&lt;br/&gt;Returns full policy details" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8eaf6;strokeColor=#3949ab;fontSize=11;" parent="90" vertex="1">
+                    <mxGeometry x="8" y="272" width="219" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="95" value="&lt;b&gt;WRITE RESTRICTION&lt;/b&gt;&lt;br/&gt;No write tools exposed&lt;br/&gt;Cannot register or modify claims&lt;br/&gt;Enforced by MCP server design" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;fontStyle=1;" parent="90" vertex="1">
+                    <mxGeometry x="8" y="344" width="219" height="53" as="geometry"/>
+                </mxCell>
+                <mxCell id="amcp" value="Agent calls read-only tools" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#3949ab;fontColor=#3949ab;fontSize=10;dashed=1;strokeWidth=1;" parent="1" source="90" target="20" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="70" value="&lt;b&gt;Build Environment&lt;/b&gt;" style="swimlane;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=14;startSize=32;fontColor=#333333;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="1210" y="72" width="210" height="863" as="geometry"/>
+                </mxCell>
+                <mxCell id="71" value="&lt;b&gt;VS Code&lt;/b&gt;&lt;br/&gt;Primary IDE&lt;br/&gt;Linux · Terminal · Git" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="40" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="72" value="&lt;b&gt;Claude Code&lt;/b&gt;&lt;br/&gt;claude-sonnet-4-6&lt;br/&gt;AI-assisted development" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="100" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="73" value="&lt;b&gt;MCP (Model Context Protocol)&lt;/b&gt;&lt;br/&gt;n8n · Hostinger · Trigger.dev&lt;br/&gt;Live infra control from IDE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="160" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="74" value="&lt;b&gt;n8n (self-hosted VPS)&lt;/b&gt;&lt;br/&gt;n8n.example.com · Docker&lt;br/&gt;MCP server host" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="220" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="75" value="&lt;b&gt;Anthropic API&lt;/b&gt;&lt;br/&gt;Claude Sonnet 4.6&lt;br/&gt;ANTHROPIC_API_KEY (env var)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="280" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="76" value="&lt;b&gt;Copilot Studio&lt;/b&gt;&lt;br/&gt;Declarative agent canvas&lt;br/&gt;+ Workflows canvas (May 2026)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="340" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="77" value="&lt;b&gt;Power Automate&lt;/b&gt;&lt;br/&gt;Web-based flow designer&lt;br/&gt;JenBot-QueryLog-v1 (original)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="400" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="77b" value="&lt;b&gt;Power Apps&lt;/b&gt;&lt;br/&gt;Review interface&lt;br/&gt;Browse + record detail" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="460" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="78" value="&lt;b&gt;Microsoft Fabric&lt;/b&gt;&lt;br/&gt;Lakehouse + Dataflow Gen2&lt;br/&gt;Bronze → Silver → Gold + ML" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="520" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="79" value="&lt;b&gt;Power BI Desktop&lt;/b&gt;&lt;br/&gt;DAX · DirectLake model&lt;br/&gt;5 visuals incl. IntentClass" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="580" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="79b" value="&lt;b&gt;Trigger.dev&lt;/b&gt;&lt;br/&gt;TypeScript automation tasks&lt;br/&gt;Deployed · Cloud-hosted" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="640" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="79c" value="&lt;b&gt;Draw.io (VS Code extension)&lt;/b&gt;&lt;br/&gt;Architecture diagrams&lt;br/&gt;This file · JenBuddy-Architecture-V2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="700" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="79d" value="&lt;b&gt;Microsoft Certifications&lt;/b&gt;&lt;br/&gt;AI Business Professional (AB-730)&lt;br/&gt;AI Transformation Leader" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;fontStyle=1;" parent="70" vertex="1">
+                    <mxGeometry x="8" y="760" width="193" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="100" value="&lt;b&gt;RESPONSIBLE AI GUARDRAILS:&lt;/b&gt;  Protocol-level read-only MCP (no write tools)  ·  Human Review checkpoint on Compliance branch  ·  Grounded answers from audited sources only&lt;div&gt;·  Full audit trail source-to-report  ·  Structured evaluation set incl. adversarial refusal cases  ·  No cross-session user profiling  ·  GDPR-aware — staff identity under legitimate interest&lt;/div&gt;" style="text;html=1;align=left;verticalAlign=middle;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;spacingLeft=10;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="952" width="1405" height="30" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

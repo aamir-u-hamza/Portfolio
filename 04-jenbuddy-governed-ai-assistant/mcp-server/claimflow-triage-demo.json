@@ -1,0 +1,160 @@
+{
+  "name": "ClaimFlow AI — Insurance Claims Triage Demo",
+  "nodes": [
+    {
+      "id": "node-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "node-claims",
+      "name": "Code: Load Demo Claims",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// ClaimFlow AI — fictitious demo data for ProtectNow Insurance\nconst claims = [\n  { claimId: 'CLM-001', policyHolder: 'James Thornton', policyNumber: 'PN-7821', claimType: 'Motor', incidentDate: '2026-06-02', description: 'Vehicle stolen from residential street overnight. No signs of forced entry. Police report: GT-2026-4412.', claimedAmount: 12500 },\n  { claimId: 'CLM-002', policyHolder: 'Sarah Okafor', policyNumber: 'PN-3345', claimType: 'Home', incidentDate: '2026-05-28', description: 'Kitchen fire caused by unattended cooking. Damage to cabinets and appliances. Fire brigade attended.', claimedAmount: 8750 },\n  { claimId: 'CLM-003', policyHolder: 'Mohammed Al-Rashid', policyNumber: 'PN-9901', claimType: 'Motor', incidentDate: '2026-06-01', description: 'Rear-end collision on motorway. Third party hit insured from behind at 40mph. Whiplash reported.', claimedAmount: 3200 },\n  { claimId: 'CLM-004', policyHolder: 'Linda Patel', policyNumber: 'PN-1102', claimType: 'Travel', incidentDate: '2026-05-15', description: 'Holiday cancelled due to airline insolvency. Requesting full refund of flights and accommodation.', claimedAmount: 4100 },\n  { claimId: 'CLM-005', policyHolder: 'Derek Hutchinson', policyNumber: 'PN-5567', claimType: 'Home', incidentDate: '2026-06-03', description: 'Storm damage to roof tiles during high winds. Three tiles dislodged, minor water ingress to loft.', claimedAmount: 1850 },\n  { claimId: 'CLM-006', policyHolder: 'Yusuf Adebayo', policyNumber: 'PN-8834', claimType: 'Motor', incidentDate: '2026-05-30', description: 'Windscreen cracked by stone on dual carriageway. No other damage. Windscreen replacement requested.', claimedAmount: 650 },\n  { claimId: 'CLM-007', policyHolder: 'Caroline Webb', policyNumber: 'PN-2290', claimType: 'Commercial', incidentDate: '2026-05-20', description: 'Break-in at retail premises. Laptops and stock stolen. CCTV footage available. Police report filed.', claimedAmount: 22000 },\n  { claimId: 'CLM-008', policyHolder: 'Ryan Chambers', policyNumber: 'PN-4456', claimType: 'Travel', incidentDate: '2026-06-01', description: 'Medical expenses abroad following gastroenteritis, two-night hospitalisation in Malaga.', claimedAmount: 3900 },\n  { claimId: 'CLM-009', policyHolder: 'Fatima Nwosu', policyNumber: 'PN-7713', claimType: 'Home', incidentDate: '2026-05-25', description: 'Burst pipe in bathroom, flooding to ground floor. Flooring and furniture in two rooms damaged.', claimedAmount: 11400 },\n  { claimId: 'CLM-010', policyHolder: 'Thomas Blythe', policyNumber: 'PN-0023', claimType: 'Motor', incidentDate: '2026-05-18', description: 'Vehicle damage in supermarket car park. No third party details left, no witnesses. Damage pattern inconsistent with stated impact direction.', claimedAmount: 2300 }\n];\nreturn [{ json: { claims, runId: `DEMO-${Date.now()}`, processedAt: new Date().toISOString() } }];"
+      }
+    },
+    {
+      "id": "node-claude",
+      "name": "HTTP: Claude API — Multi-Agent Triage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.ANTHROPIC_API_KEY }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "claude-haiku-4-5-20251001",
+          "max_tokens": 2000,
+          "system": "You are ClaimFlow AI — an insurance triage system for ProtectNow Insurance running three specialist sub-agents in parallel:\n\n1. FraudGuard: scores fraud risk 0-100 based on claim description inconsistencies, implausibility, missing evidence\n2. CoverCheck: determines if the claim type is eligible for standard policy coverage\n3. ValueBot: estimates a reasonable payout range in GBP\n\nFor each claim, synthesise the three agent outputs into a composite decision.\n\nReturn ONLY a valid JSON array (no markdown, no explanation) where each element has:\n- claimId: string\n- fraudScore: integer 0-100\n- fraudReason: string (one short phrase)\n- coverageStatus: 'Eligible' or 'Not Covered'\n- estimatedLow: integer GBP\n- estimatedHigh: integer GBP\n- decision: 'Fast-Track' (fraudScore<30 and Eligible) or 'Reject' (fraudScore>70 or Not Covered) or 'Manual Review'\n- reasoning: string (one sentence)",
+          "messages": [
+            {
+              "role": "user",
+              "content": "={{ 'Analyse these insurance claims:\\n\\n' + $json.claims.map(c => `${c.claimId} | ${c.claimType} | GBP ${c.claimedAmount}\\n${c.description}`).join('\\n\\n') }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node-parse",
+      "name": "Code: Parse & Score Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.content?.[0]?.text || '[]';\nlet results;\ntry {\n  const match = rawText.match(/\\[[\\s\\S]*\\]/);\n  results = JSON.parse(match ? match[0] : rawText);\n} catch(e) {\n  return [{ json: { error: 'Parse failed', raw: rawText } }];\n}\n\nconst fastTrack = results.filter(r => r.decision === 'Fast-Track').length;\nconst review = results.filter(r => r.decision === 'Manual Review').length;\nconst reject = results.filter(r => r.decision === 'Reject').length;\nconst avgFraud = Math.round(results.reduce((s, r) => s + (r.fraudScore || 0), 0) / results.length);\n\nlet telegramMsg = `ClaimFlow AI — Triage Complete\\n`;\ntelegramMsg += `ProtectNow Insurance | ${new Date().toLocaleDateString('en-GB')}\\n`;\ntelegramMsg += `━━━━━━━━━━━━━━━━━━━\\n`;\ntelegramMsg += `Claims: ${results.length}  |  Fraud avg: ${avgFraud}/100\\n`;\ntelegramMsg += `Fast-Track: ${fastTrack}  |  Review: ${review}  |  Reject: ${reject}\\n`;\ntelegramMsg += `━━━━━━━━━━━━━━━━━━━\\n`;\n\nresults.forEach(r => {\n  const icon = r.decision === 'Fast-Track' ? '[FT]' : r.decision === 'Reject' ? '[RJ]' : '[MR]';\n  telegramMsg += `${icon} ${r.claimId} | Fraud:${r.fraudScore} | ${r.coverageStatus}\\n`;\n  telegramMsg += `   ${r.reasoning}\\n`;\n});\n\nreturn [{ json: { results, stats: { fastTrack, review, reject, avgFraud }, telegramMsg } }];"
+      }
+    },
+    {
+      "id": "node-telegram",
+      "name": "Telegram: Send Triage Results",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.telegramMsg }}",
+        "additionalFields": {
+          "parse_mode": "None"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "telegramApi"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code: Load Demo Claims",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Load Demo Claims": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Claude API — Multi-Agent Triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Claude API — Multi-Agent Triage": {
+      "main": [
+        [
+          {
+            "node": "Code: Parse & Score Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Parse & Score Results": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Send Triage Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  }
+}

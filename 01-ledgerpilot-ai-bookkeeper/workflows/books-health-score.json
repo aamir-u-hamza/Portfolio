@@ -1,0 +1,235 @@
+{
+  "name": "Books Health Score — Weekly (PhaseUp demo)",
+  "description": "Weekly books health score over a rolling 90-day window, with history and a Telegram report.",
+  "nodes": [
+    {
+      "id": "9818074b-040e-4561-89ec-d35d18b252e4",
+      "name": "Schedule: Mondays 8AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ac4c4c18-de16-4d01-a530-35de1c72a63a",
+      "name": "Code: Set 90-Day Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Rolling 90-day window ending today\nconst end = new Date();\nconst start = new Date(end.getTime() - 90 * 86400000);\nreturn [{ json: { startDate: start.toISOString().slice(0, 10), endDate: end.toISOString().slice(0, 10) } }];"
+      }
+    },
+    {
+      "id": "7da91a68-78b0-499c-83a9-162778fe8b7f",
+      "name": "QBO: Fetch Purchases (90d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + $env.QBO_COMPANY_ID + '/query?query=' + encodeURIComponent(\"SELECT * FROM Purchase WHERE TxnDate >= '\" + $json.startDate + \"' AND TxnDate <= '\" + $json.endDate + \"' MAXRESULTS 200\") + '&minorversion=65' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "quickBooksOAuth2Api"
+        }
+      }
+    },
+    {
+      "id": "c9cc2e70-6a63-4768-8196-2a4c2e60aedb",
+      "name": "DT: Load Score History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_DATA_TABLE_ID"
+        },
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9e0a4257-5c74-45d6-bc48-6461b8bb98f5",
+      "name": "Code: Compute Health Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Score the books: uncategorized + untagged purchases over the last 90 days\nconst qbo = $('QBO: Fetch Purchases (90d)').first().json;\nconst purchases = qbo.QueryResponse?.Purchase || [];\nconst history = $input.all().map(i => i.json).filter(r => r && r.run_at);\n\nconst isUncat = p => {\n  const acct = p.Line?.[0]?.AccountBasedExpenseLineDetail?.AccountRef?.name || '';\n  return acct === '' || acct.toLowerCase().includes('uncategorized') || acct.toLowerCase().includes('ask my accountant');\n};\nconst isUntagged = p => {\n  const memo = p.PrivateNote || '';\n  return !(memo.includes('[CompanyA]') || memo.includes('[CompanyB]') || memo.includes('[Split'));\n};\n\nconst uncat = purchases.filter(isUncat);\nconst untagged = purchases.filter(p => !isUncat(p) && isUntagged(p));\nconst uncatTotal = Math.round(uncat.reduce((s, p) => s + (p.TotalAmt || 0), 0) * 100) / 100;\n\n// Next quarterly deadline (MTD cadence: 7 Aug / 7 Nov / 7 Feb / 7 May)\nconst now = new Date();\nconst candidates = [];\nfor (const [m, d] of [[7, 7], [10, 7], [1, 7], [4, 7]]) {\n  for (const y of [now.getFullYear(), now.getFullYear() + 1]) {\n    const dt = new Date(Date.UTC(y, m, d));\n    if (dt > now) candidates.push(dt);\n  }\n}\nconst nextDeadline = new Date(Math.min(...candidates));\nconst daysToDeadline = Math.ceil((nextDeadline - now) / 86400000);\n\nlet score = 100;\nscore -= Math.min(50, uncat.length * 5);\nscore -= Math.min(30, untagged.length * 2);\nif (daysToDeadline < 14 && uncat.length > 0) score -= 10;\nscore = Math.max(0, score);\n\nconst prev = history.sort((a, b) => (b.run_at || '').localeCompare(a.run_at || ''))[0];\nconst trend = !prev ? '' : score > prev.score ? ` ⬆️ (prev ${prev.score})` : score < prev.score ? ` ⬇️ (prev ${prev.score})` : ` ➡️ (prev ${prev.score})`;\nconst band = score >= 90 ? '🟢' : score >= 70 ? '🟡' : '🔴';\n\nconst worst = uncat\n  .sort((a, b) => (b.TotalAmt || 0) - (a.TotalAmt || 0))\n  .slice(0, 5)\n  .map(p => `  • ${p.EntityRef?.name || p.PrivateNote || 'Unknown'} — $${p.TotalAmt}`)\n  .join('\\n');\n\nconst deadlineStr = nextDeadline.toISOString().slice(0, 10);\nlet message = `📊 *Books Health Score: ${score}/100* ${band}${trend}\\n\\n`;\nmessage += `Window: last 90 days — ${purchases.length} purchases\\n`;\nmessage += `• Uncategorized: ${uncat.length} ($${uncatTotal})\\n`;\nmessage += `• Categorized but missing entity tag: ${untagged.length}\\n`;\nmessage += `• Next quarterly deadline: ${deadlineStr} (${daysToDeadline} days)\\n`;\nif (worst) message += `\\nLargest uncategorized:\\n${worst}`;\nif (score === 100) message += `\\nBooks are fully reconciled and inspection-ready. 🏆`;\n\nreturn [{ json: {\n  run_at: now.toISOString(), score,\n  uncategorized: uncat.length, untagged: untagged.length,\n  total_purchases: purchases.length, message\n} }];"
+      }
+    },
+    {
+      "id": "ed951250-8333-45a6-863e-b92f76d53d49",
+      "name": "DT: Save Score",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_DATA_TABLE_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_at": "={{ $json.run_at }}",
+            "score": "={{ $json.score }}",
+            "uncategorized": "={{ $json.uncategorized }}",
+            "untagged": "={{ $json.untagged }}",
+            "total_purchases": "={{ $json.total_purchases }}"
+          }
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0ee9a5a5-797d-48d5-ad3c-a91ed4d08b5e",
+      "name": "Telegram: Send Health Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+          "text": "={{ $('Code: Compute Health Score').first().json.message }}",
+          "parse_mode": "Markdown"
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Schedule: Mondays 8AM": {
+      "main": [
+        [
+          {
+            "node": "Code: Set 90-Day Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Set 90-Day Window": {
+      "main": [
+        [
+          {
+            "node": "QBO: Fetch Purchases (90d)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QBO: Fetch Purchases (90d)": {
+      "main": [
+        [
+          {
+            "node": "DT: Load Score History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DT: Load Score History": {
+      "main": [
+        [
+          {
+            "node": "Code: Compute Health Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Compute Health Score": {
+      "main": [
+        [
+          {
+            "node": "DT: Save Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DT: Save Score": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Send Health Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
