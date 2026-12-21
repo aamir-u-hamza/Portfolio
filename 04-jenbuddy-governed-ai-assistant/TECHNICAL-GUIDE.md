@@ -417,3 +417,83 @@ ML practicality, not ML theatre: feedback capture → query classification → g
 Stated plainly because the gap between demo and production **is itself part of the design** — §2 maps every item to its production state.
 
 ---
+
+---
+
+# Appendix: Screenshots
+
+From the build guide submitted with the demo. Two images are lightly redacted (a server address and a SharePoint site name).
+
+## The agent
+
+**Copilot Studio: the JenBuddy agent, its instructions and the test pane**
+
+![Copilot Studio: the JenBuddy agent, its instructions and the test pane](screenshots/01-copilot-studio-agent.jpg)
+
+**Knowledge source: the broker's Product & Risk Appetite Guide**
+
+![Knowledge source: the broker's Product & Risk Appetite Guide](screenshots/03-product-risk-appetite-guide.jpg)
+
+**Knowledge, web search and tools: the query-log flow, the claims MCP server and Microsoft Learn MCP**
+
+![Knowledge, web search and tools: the query-log flow, the claims MCP server and Microsoft Learn MCP](screenshots/04-knowledge-and-tools.jpg)
+
+**The official Microsoft Learn MCP server, added as a tool**
+
+![The official Microsoft Learn MCP server, added as a tool](screenshots/05-microsoft-learn-mcp.png)
+
+## Architecture
+
+**Five-layer architecture: agent, Workflows canvas, SharePoint log, Fabric lakehouse, Power BI**
+
+![Five-layer architecture: agent, Workflows canvas, SharePoint log, Fabric lakehouse, Power BI](screenshots/02-architecture-five-layers.png)
+
+## Agentic workflow and logging
+
+**Workflows canvas: an M365 Copilot node classifies each query as Standard, Referral, Claims or Compliance**
+
+![Workflows canvas: an M365 Copilot node classifies each query as Standard, Referral, Claims or Compliance](screenshots/06-m365-copilot-classifier.jpg)
+
+**The full flow: profile, session ID, classification, branch (human review for compliance), log, respond**
+
+![The full flow: profile, session ID, classification, branch (human review for compliance), log, respond](screenshots/07-workflows-canvas.jpg)
+
+**SharePoint list: one structured row per query**
+
+![SharePoint list: one structured row per query](screenshots/08-sharepoint-usage-log.jpg)
+
+## Fabric data engineering and Power BI
+
+**Fabric workspace: Dataflow Gen2, lakehouse, SQL endpoint and semantic model**
+
+![Fabric workspace: Dataflow Gen2, lakehouse, SQL endpoint and semantic model](screenshots/09-fabric-workspace.jpg)
+
+**Dataflow Gen2 (Power Query) shaping the usage log**
+
+![Dataflow Gen2 (Power Query) shaping the usage log](screenshots/10-dataflow-gen2.jpg)
+
+**Lineage: SharePoint to Dataflow to Lakehouse to semantic model to report**
+
+![Lineage: SharePoint to Dataflow to Lakehouse to semantic model to report](screenshots/11-fabric-lineage.jpg)
+
+**Power BI model: usage log, 12-month log and date table**
+
+![Power BI model: usage log, 12-month log and date table](screenshots/12-power-bi-model.jpg)
+
+**DAX query view: Total Queries, Avg Daily Queries and Top Product Category**
+
+![DAX query view: Total Queries, Avg Daily Queries and Top Product Category](screenshots/13-dax-measures.jpg)
+
+**The usage dashboard**
+
+![The usage dashboard](screenshots/14-power-bi-dashboard.jpg)
+
+## MCP server and testing
+
+**n8n MCP Server Trigger with four read-only tools, built from VS Code with Claude Code**
+
+![n8n MCP Server Trigger with four read-only tools, built from VS Code with Claude Code](screenshots/15-n8n-mcp-server-build.png)
+
+**Copilot Studio evaluation: the product-question test set**
+
+![Copilot Studio evaluation: the product-question test set](screenshots/16-copilot-studio-evaluation.jpg)

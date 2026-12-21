@@ -4,6 +4,10 @@
 
 > **Independent portfolio demo.** Built as an interview demonstration for a UK insurance broker. Not affiliated with, endorsed by or deployed at that company. All data is synthetic.
 
+![JenBuddy usage dashboard in Power BI](screenshots/14-power-bi-dashboard.jpg)
+
+📸 **[See all 16 build screenshots](TECHNICAL-GUIDE.md#appendix-screenshots)**: the agent, the Workflows canvas, the SharePoint log, Fabric, Power BI and the MCP server.
+
 ---
 
 ## Architecture
@@ -49,7 +53,8 @@ JenBuddy    ──MCP──▶ n8n   (use at runtime)
 | [`mcp-server/claimflow-triage-demo.json`](mcp-server/claimflow-triage-demo.json) | Multi-agent claims triage (fraud, cover and value sub-agents) using the Claude API |
 | [`data/`](data/) | Synthetic claims data and 12 months of simulated usage logs |
 | [`diagrams/`](diagrams/) | Architecture diagrams (open with draw.io or the VS Code Draw.io extension) |
-| [`TECHNICAL-GUIDE.md`](TECHNICAL-GUIDE.md) | Full solution architecture, Responsible AI controls, evaluation, lessons learned |
+| [`TECHNICAL-GUIDE.md`](TECHNICAL-GUIDE.md) | Full solution architecture, Responsible AI controls, evaluation, lessons learned, screenshot appendix |
+| [`screenshots/`](screenshots/) | 16 build screenshots from the submitted guide |
 
 ## Responsible AI controls
 
